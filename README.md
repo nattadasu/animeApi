@@ -230,37 +230,37 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 05 December 2026 14:06:30 UTC
+Last updated: 06 December 2026 14:15:15 UTC
 <!-- /updated -->
 
 <!-- counters -->
 | Platform           |     Count |
 | :----------------- | --------: |
-| aniDB              |     14787 |
-| AniList            |     22666 |
-| Anime News Network |     12729 |
-| Anime-Planet       |     26900 |
+| aniDB              |     14784 |
+| AniList            |     22685 |
+| Anime News Network |     12775 |
+| Anime-Planet       |     26936 |
 | aniSearch          |     21403 |
-| Annict             |     13132 |
-| Hikka              |     30186 |
+| Annict             |     13140 |
+| Hikka              |     30188 |
 | IMDb               |      6341 |
-| Kaize              |     24717 |
-| Kitsu              |     22449 |
+| Kaize              |     24723 |
+| Kitsu              |     22504 |
 | Letterboxd         |      1264 |
-| LiveChart          |     12493 |
-| MyAnimeList        |     31055 |
+| LiveChart          |     12519 |
+| MyAnimeList        |     31114 |
 | Nautiljon          |      9133 |
 | Notify.moe         |     16762 |
-| Otak Otaku         |      3139 |
-| Shikimori          |     31055 |
+| Otak Otaku         |      3140 |
+| Shikimori          |     31114 |
 | Shoboi/Syobocal    |      6321 |
-| Silver Yasha       |      5447 |
-| SIMKL              |     14726 |
-| The Movie Database |      8440 |
-| The TVDB           |      5316 |
-| Trakt              |      7305 |
+| Silver Yasha       |      5446 |
+| SIMKL              |     14749 |
+| The Movie Database |      8441 |
+| The TVDB           |      5317 |
+| Trakt              |      7306 |
 |                    |           |
-| **Total**          | **38331** |
+| **Total**          | **38452** |
 <!-- /counters -->
 
 ## Usage
@@ -353,8 +353,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1796479590,
-    "iso": "2026-12-05T14:06:30.401145+00:00"
+    "timestamp": 1796566515,
+    "iso": "2026-12-06T14:15:15.067460+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -380,30 +380,30 @@ GET /status
   "license": "MIT AND ODbL-1.0 AND DbCL-1.0 AND CC0-1.0",
   "website": "https://animeapi.my.id",
   "counts": {
-    "anidb": 14787,
-    "anilist": 22666,
-    "animenewsnetwork": 12729,
-    "animeplanet": 26900,
+    "anidb": 14784,
+    "anilist": 22685,
+    "animenewsnetwork": 12775,
+    "animeplanet": 26936,
     "anisearch": 21403,
-    "annict": 13132,
-    "hikka": 30186,
+    "annict": 13140,
+    "hikka": 30188,
     "imdb": 6341,
-    "kaize": 24717,
-    "kitsu": 22449,
+    "kaize": 24723,
+    "kitsu": 22504,
     "letterboxd": 1264,
-    "livechart": 12493,
-    "myanimelist": 31055,
+    "livechart": 12519,
+    "myanimelist": 31114,
     "nautiljon": 9133,
     "notify": 16762,
-    "otakotaku": 3139,
-    "shikimori": 31055,
+    "otakotaku": 3140,
+    "shikimori": 31114,
     "shoboi": 6321,
-    "silveryasha": 5447,
-    "simkl": 14726,
-    "themoviedb": 8440,
-    "thetvdb": 5316,
-    "trakt": 7305,
-    "total": 38331
+    "silveryasha": 5446,
+    "simkl": 14749,
+    "themoviedb": 8441,
+    "thetvdb": 5317,
+    "trakt": 7306,
+    "total": 38452
   },
   "endpoints": {
     "$comment": "The endpoints are stated in Python regex format. Platform aliases supported for direct lookup for platform specific endpoints (see ?P<alias> in regex).",
@@ -483,7 +483,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/05/2026 14:06:30 UTC
+Updated on 12/06/2026 14:15:15 UTC
 ```
 <!-- /updated-txt -->
 
