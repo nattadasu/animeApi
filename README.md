@@ -230,7 +230,7 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 06 December 2026 14:15:15 UTC
+Last updated: 08 December 2026 16:18:45 UTC
 <!-- /updated -->
 
 <!-- counters -->
@@ -244,7 +244,7 @@ Last updated: 06 December 2026 14:15:15 UTC
 | Annict             |     13140 |
 | Hikka              |     30188 |
 | IMDb               |      6341 |
-| Kaize              |     24723 |
+| Kaize              |     24740 |
 | Kitsu              |     22504 |
 | Letterboxd         |      1264 |
 | LiveChart          |     12519 |
@@ -260,7 +260,7 @@ Last updated: 06 December 2026 14:15:15 UTC
 | The TVDB           |      5317 |
 | Trakt              |      7306 |
 |                    |           |
-| **Total**          | **38452** |
+| **Total**          | **38453** |
 <!-- /counters -->
 
 ## Usage
@@ -353,8 +353,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1796566515,
-    "iso": "2026-12-06T14:15:15.067460+00:00"
+    "timestamp": 1796746725,
+    "iso": "2026-12-08T16:18:45.963377+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -388,7 +388,7 @@ GET /status
     "annict": 13140,
     "hikka": 30188,
     "imdb": 6341,
-    "kaize": 24723,
+    "kaize": 24740,
     "kitsu": 22504,
     "letterboxd": 1264,
     "livechart": 12519,
@@ -403,7 +403,7 @@ GET /status
     "themoviedb": 8441,
     "thetvdb": 5317,
     "trakt": 7306,
-    "total": 38452
+    "total": 38453
   },
   "endpoints": {
     "$comment": "The endpoints are stated in Python regex format. Platform aliases supported for direct lookup for platform specific endpoints (see ?P<alias> in regex).",
@@ -483,7 +483,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/06/2026 14:15:15 UTC
+Updated on 12/08/2026 16:18:45 UTC
 ```
 <!-- /updated-txt -->
 
