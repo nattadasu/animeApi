@@ -230,7 +230,7 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 10 December 2026 20:36:02 UTC
+Last updated: 11 December 2026 21:45:46 UTC
 <!-- /updated -->
 
 <!-- counters -->
@@ -251,7 +251,7 @@ Last updated: 10 December 2026 20:36:02 UTC
 | MyAnimeList        |     31116 |
 | Nautiljon          |      9133 |
 | Notify.moe         |     16762 |
-| Otak Otaku         |      3144 |
+| Otak Otaku         |      3146 |
 | Shikimori          |     31116 |
 | Shoboi/Syobocal    |      6334 |
 | Silver Yasha       |      5446 |
@@ -260,7 +260,7 @@ Last updated: 10 December 2026 20:36:02 UTC
 | The TVDB           |      5317 |
 | Trakt              |      7306 |
 |                    |           |
-| **Total**          | **38453** |
+| **Total**          | **38454** |
 <!-- /counters -->
 
 ## Usage
@@ -353,8 +353,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1796934962,
-    "iso": "2026-12-10T20:36:02.571996+00:00"
+    "timestamp": 1797025546,
+    "iso": "2026-12-11T21:45:46.367819+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -395,7 +395,7 @@ GET /status
     "myanimelist": 31116,
     "nautiljon": 9133,
     "notify": 16762,
-    "otakotaku": 3144,
+    "otakotaku": 3146,
     "shikimori": 31116,
     "shoboi": 6334,
     "silveryasha": 5446,
@@ -403,7 +403,7 @@ GET /status
     "themoviedb": 8446,
     "thetvdb": 5317,
     "trakt": 7306,
-    "total": 38453
+    "total": 38454
   },
   "endpoints": {
     "$comment": "The endpoints are stated in Python regex format. Platform aliases supported for direct lookup for platform specific endpoints (see ?P<alias> in regex).",
@@ -483,7 +483,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/10/2026 20:36:02 UTC
+Updated on 12/11/2026 21:45:46 UTC
 ```
 <!-- /updated-txt -->
 
