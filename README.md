@@ -230,7 +230,7 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 16 December 2026 01:01:38 UTC
+Last updated: 16 December 2026 15:51:40 UTC
 <!-- /updated -->
 
 <!-- counters -->
@@ -241,26 +241,26 @@ Last updated: 16 December 2026 01:01:38 UTC
 | Anime News Network |     12798 |
 | Anime-Planet       |     26946 |
 | aniSearch          |     21403 |
-| Annict             |     13163 |
+| Annict             |     13177 |
 | Hikka              |     30188 |
 | IMDb               |      6341 |
 | Kaize              |     24750 |
 | Kitsu              |     22510 |
 | Letterboxd         |      1264 |
 | LiveChart          |     12538 |
-| MyAnimeList        |     31169 |
+| MyAnimeList        |     31175 |
 | Nautiljon          |      9134 |
 | Notify.moe         |     16762 |
 | Otak Otaku         |      3153 |
-| Shikimori          |     31169 |
-| Shoboi/Syobocal    |      6334 |
+| Shikimori          |     31175 |
+| Shoboi/Syobocal    |      6354 |
 | Silver Yasha       |      5446 |
 | SIMKL              |     14764 |
 | The Movie Database |      8445 |
 | The TVDB           |      5317 |
 | Trakt              |      7306 |
 |                    |           |
-| **Total**          | **38503** |
+| **Total**          | **38501** |
 <!-- /counters -->
 
 ## Usage
@@ -353,8 +353,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1797382898,
-    "iso": "2026-12-16T01:01:38.972076+00:00"
+    "timestamp": 1797436300,
+    "iso": "2026-12-16T15:51:40.792092+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -385,25 +385,25 @@ GET /status
     "animenewsnetwork": 12798,
     "animeplanet": 26946,
     "anisearch": 21403,
-    "annict": 13163,
+    "annict": 13177,
     "hikka": 30188,
     "imdb": 6341,
     "kaize": 24750,
     "kitsu": 22510,
     "letterboxd": 1264,
     "livechart": 12538,
-    "myanimelist": 31169,
+    "myanimelist": 31175,
     "nautiljon": 9134,
     "notify": 16762,
     "otakotaku": 3153,
-    "shikimori": 31169,
-    "shoboi": 6334,
+    "shikimori": 31175,
+    "shoboi": 6354,
     "silveryasha": 5446,
     "simkl": 14764,
     "themoviedb": 8445,
     "thetvdb": 5317,
     "trakt": 7306,
-    "total": 38503
+    "total": 38501
   },
   "endpoints": {
     "$comment": "The endpoints are stated in Python regex format. Platform aliases supported for direct lookup for platform specific endpoints (see ?P<alias> in regex).",
@@ -483,7 +483,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/16/2026 01:01:38 UTC
+Updated on 12/16/2026 15:51:40 UTC
 ```
 <!-- /updated-txt -->
 
