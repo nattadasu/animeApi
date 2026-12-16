@@ -230,7 +230,7 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 14 December 2026 22:00:35 UTC
+Last updated: 16 December 2026 01:01:38 UTC
 <!-- /updated -->
 
 <!-- counters -->
@@ -244,14 +244,14 @@ Last updated: 14 December 2026 22:00:35 UTC
 | Annict             |     13163 |
 | Hikka              |     30188 |
 | IMDb               |      6341 |
-| Kaize              |     24745 |
+| Kaize              |     24750 |
 | Kitsu              |     22510 |
 | Letterboxd         |      1264 |
 | LiveChart          |     12538 |
 | MyAnimeList        |     31169 |
 | Nautiljon          |      9134 |
 | Notify.moe         |     16762 |
-| Otak Otaku         |      3151 |
+| Otak Otaku         |      3153 |
 | Shikimori          |     31169 |
 | Shoboi/Syobocal    |      6334 |
 | Silver Yasha       |      5446 |
@@ -260,7 +260,7 @@ Last updated: 14 December 2026 22:00:35 UTC
 | The TVDB           |      5317 |
 | Trakt              |      7306 |
 |                    |           |
-| **Total**          | **38502** |
+| **Total**          | **38503** |
 <!-- /counters -->
 
 ## Usage
@@ -353,8 +353,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1797285635,
-    "iso": "2026-12-14T22:00:35.845649+00:00"
+    "timestamp": 1797382898,
+    "iso": "2026-12-16T01:01:38.972076+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -388,14 +388,14 @@ GET /status
     "annict": 13163,
     "hikka": 30188,
     "imdb": 6341,
-    "kaize": 24745,
+    "kaize": 24750,
     "kitsu": 22510,
     "letterboxd": 1264,
     "livechart": 12538,
     "myanimelist": 31169,
     "nautiljon": 9134,
     "notify": 16762,
-    "otakotaku": 3151,
+    "otakotaku": 3153,
     "shikimori": 31169,
     "shoboi": 6334,
     "silveryasha": 5446,
@@ -403,7 +403,7 @@ GET /status
     "themoviedb": 8445,
     "thetvdb": 5317,
     "trakt": 7306,
-    "total": 38502
+    "total": 38503
   },
   "endpoints": {
     "$comment": "The endpoints are stated in Python regex format. Platform aliases supported for direct lookup for platform specific endpoints (see ?P<alias> in regex).",
@@ -483,7 +483,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/14/2026 22:00:35 UTC
+Updated on 12/16/2026 01:01:38 UTC
 ```
 <!-- /updated-txt -->
 
