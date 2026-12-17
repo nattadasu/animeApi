@@ -230,7 +230,7 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 16 December 2026 15:51:40 UTC
+Last updated: 17 December 2026 11:35:12 UTC
 <!-- /updated -->
 
 <!-- counters -->
@@ -242,7 +242,7 @@ Last updated: 16 December 2026 15:51:40 UTC
 | Anime-Planet       |     26946 |
 | aniSearch          |     21403 |
 | Annict             |     13177 |
-| Hikka              |     30188 |
+| Hikka              |     30256 |
 | IMDb               |      6341 |
 | Kaize              |     24750 |
 | Kitsu              |     22510 |
@@ -353,8 +353,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1797436300,
-    "iso": "2026-12-16T15:51:40.792092+00:00"
+    "timestamp": 1797507312,
+    "iso": "2026-12-17T11:35:12.965565+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -386,7 +386,7 @@ GET /status
     "animeplanet": 26946,
     "anisearch": 21403,
     "annict": 13177,
-    "hikka": 30188,
+    "hikka": 30256,
     "imdb": 6341,
     "kaize": 24750,
     "kitsu": 22510,
@@ -483,7 +483,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/16/2026 15:51:40 UTC
+Updated on 12/17/2026 11:35:12 UTC
 ```
 <!-- /updated-txt -->
 
