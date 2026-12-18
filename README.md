@@ -230,7 +230,7 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 17 December 2026 11:35:12 UTC
+Last updated: 18 December 2026 11:05:39 UTC
 <!-- /updated -->
 
 <!-- counters -->
@@ -241,18 +241,18 @@ Last updated: 17 December 2026 11:35:12 UTC
 | Anime News Network |     12798 |
 | Anime-Planet       |     26946 |
 | aniSearch          |     21403 |
-| Annict             |     13177 |
+| Annict             |     13176 |
 | Hikka              |     30256 |
 | IMDb               |      6341 |
 | Kaize              |     24750 |
 | Kitsu              |     22510 |
 | Letterboxd         |      1264 |
 | LiveChart          |     12538 |
-| MyAnimeList        |     31175 |
+| MyAnimeList        |     31174 |
 | Nautiljon          |      9134 |
 | Notify.moe         |     16762 |
-| Otak Otaku         |      3153 |
-| Shikimori          |     31175 |
+| Otak Otaku         |      3155 |
+| Shikimori          |     31174 |
 | Shoboi/Syobocal    |      6354 |
 | Silver Yasha       |      5446 |
 | SIMKL              |     14764 |
@@ -353,8 +353,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1797507312,
-    "iso": "2026-12-17T11:35:12.965565+00:00"
+    "timestamp": 1797591939,
+    "iso": "2026-12-18T11:05:39.609540+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -385,18 +385,18 @@ GET /status
     "animenewsnetwork": 12798,
     "animeplanet": 26946,
     "anisearch": 21403,
-    "annict": 13177,
+    "annict": 13176,
     "hikka": 30256,
     "imdb": 6341,
     "kaize": 24750,
     "kitsu": 22510,
     "letterboxd": 1264,
     "livechart": 12538,
-    "myanimelist": 31175,
+    "myanimelist": 31174,
     "nautiljon": 9134,
     "notify": 16762,
-    "otakotaku": 3153,
-    "shikimori": 31175,
+    "otakotaku": 3155,
+    "shikimori": 31174,
     "shoboi": 6354,
     "silveryasha": 5446,
     "simkl": 14764,
@@ -483,7 +483,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/17/2026 11:35:12 UTC
+Updated on 12/18/2026 11:05:39 UTC
 ```
 <!-- /updated-txt -->
 
