@@ -230,7 +230,7 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 18 December 2026 11:05:39 UTC
+Last updated: 19 December 2026 10:34:00 UTC
 <!-- /updated -->
 
 <!-- counters -->
@@ -353,13 +353,11 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1797591939,
-    "iso": "2026-12-18T11:05:39.609540+00:00"
+    "timestamp": 1797676440,
+    "iso": "2026-12-19T10:34:00.273299+00:00"
   },
   "contributors": [
-    "nattadasu",
-    "Copilot",
-    "github-actions[bot]"
+    ""
   ],
   "sources": [
     "gh:kawaiioverflow/arm",
@@ -483,7 +481,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/18/2026 11:05:39 UTC
+Updated on 12/19/2026 10:34:00 UTC
 ```
 <!-- /updated-txt -->
 
