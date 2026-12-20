@@ -608,7 +608,8 @@
       "year": 2027
     },
     "synonyms": [
-      "\u4eba\u59bb\u3068\u5bdd\u53d6\u3089\u308c\u65c5\u884c \u4e0b\u5dfb"
+      "\u4eba\u59bb\u3068\u5bdd\u53d6\u3089\u308c\u65c5\u884c \u4e0b\u5dfb",
+      "\u4eba\u59bb\u3068\u5bdd\u53d6\u3089\u308c\u65c5\u884c \u4e0b\u5dfb \u4eba\u59bb\u304c\u5815\u3061\u3086\u304f\u591c"
     ],
     "releaseDate": "2027-03-12"
   },
@@ -646,7 +647,8 @@
   },
   {
     "sources": [
-      "https://anilist.co/anime/220974"
+      "https://anilist.co/anime/220974",
+      "https://myanimelist.net/anime/65739"
     ],
     "title": "Suieibu Kanojo wa Kashidashi-chuu.",
     "type": "OVA",
@@ -663,35 +665,9 @@
   },
   {
     "sources": [
-      "https://anilist.co/anime/220875",
-      "https://en.wikipedia.org/wiki/Yamishibai:_Japanese_Ghost_Stories",
-      "https://ja.wikipedia.org/wiki/%E9%97%87%E8%8A%9D%E5%B1%85",
-      "https://kitsu.app/anime/51265",
-      "https://myanimelist.net/anime/65692",
-      "https://shikimori.one/animes/65692",
-      "https://twitter.com/yamishibai_TX",
-      "https://www.tv-tokyo.co.jp/anime/yamishibai18"
+      "https://anilist.co/anime/221274"
     ],
-    "title": "Yami Shibai 18",
-    "type": "TV",
-    "status": "UPCOMING",
-    "animeSeason": {
-      "season": "WINTER",
-      "year": 2027
-    },
-    "synonyms": [
-      "Yamishibai: Japanese Ghost Stories 18",
-      "Yamishibai: Japanese Ghost Stories Eighteenth Season",
-      "\u0422\u0435\u0430\u0442\u0440 \u0442\u044c\u043c\u044b 18",
-      "\u95c7\u829d\u5c45 \u5341\u516b\u671f"
-    ],
-    "releaseDate": "2027-01-10"
-  },
-  {
-    "sources": [
-      "https://anilist.co/anime/220877"
-    ],
-    "title": "Sumida Penguin Renai Hakusho",
+    "title": "Midori no Makibao (2027)",
     "type": "TV",
     "status": "UPCOMING",
     "animeSeason": {
@@ -699,8 +675,25 @@
       "year": 2027
     },
     "synonyms": [
-      "Sumida Penguins Relationship Chart",
-      "\u3059\u307f\u3060\u30da\u30f3\u30ae\u30f3\u604b\u611b\u767d\u66f8"
+      "\u307f\u3069\u308a\u306e\u30de\u30ad\u30d0\u30aa\u30fc (2027)"
+    ]
+  },
+  {
+    "sources": [
+      "https://anilist.co/anime/221292"
+    ],
+    "title": "Tougen Anki: Nikko\u30fbKegon no Taki-hen Part 2",
+    "type": "TV",
+    "status": "UPCOMING",
+    "animeSeason": {
+      "season": "SPRING",
+      "year": 2027
+    },
+    "synonyms": [
+      "TOUGEN ANKI: Nikko Kegon Falls Arc Cour 2",
+      "Tougen Anki Season 2 Part 2",
+      "\u6843\u6e90\u6697\u9b3c 2\u671f \u4e8c\u30af\u30fc\u30eb",
+      "\u6843\u6e90\u6697\u9b3c \u65e5\u5149\u30fb\u83ef\u53b3\u306e\u6edd\u7de8 \u4e8c\u30af\u30fc\u30eb"
     ]
   },
   {
@@ -720,49 +713,6 @@
   },
   {
     "sources": [
-      "https://anilist.co/anime/220953",
-      "https://myanimelist.net/anime/65703",
-      "https://shikimori.one/animes/65703",
-      "https://shinchan-movie.com/2027",
-      "https://twitter.com/crayon_official"
-    ],
-    "title": "Crayon Shin-chan Movie 35: Chichin o Puipui! Mahou no Ahoo New World",
-    "type": "TV",
-    "status": "UPCOMING",
-    "animeSeason": {
-      "season": "SUMMER",
-      "year": 2027
-    },
-    "synonyms": [
-      "\u6620\u753b\u30af\u30ec\u30e8\u30f3\u3057\u3093\u3061\u3083\u3093 \u3061\u3061\u3093\u304a\u30d7\u30a4\u30d7\u30a4\uff01\u9b54\u6cd5\u306e\u30a2\u30db\u30fc\u30cb\u30e5\u30fc\u30ef\u30fc\u30eb\u30c9"
-    ]
-  },
-  {
-    "sources": [
-      "https://anidb.net/anime/20607",
-      "https://anilist.co/anime/220957",
-      "https://en.wikipedia.org/wiki/Girl_Meets_Rock!#Anime",
-      "https://futsunokeionbu.com",
-      "https://ja.wikipedia.org/wiki/%E3%81%B5%E3%81%A4%E3%81%86%E3%81%AE%E8%BB%BD%E9%9F%B3%E9%83%A8",
-      "https://myanimelist.net/anime/65712",
-      "https://shikimori.one/animes/65712",
-      "https://twitter.com/FutsunoKeionbu"
-    ],
-    "title": "Futsuu no Keion-bu",
-    "type": "TV",
-    "status": "UPCOMING",
-    "animeSeason": {
-      "season": "SUMMER",
-      "year": 2027
-    },
-    "synonyms": [
-      "Girl Meets Rock!",
-      "Girl meets Rock!",
-      "\u3075\u3064\u3046\u306e\u8efd\u97f3\u90e8"
-    ]
-  },
-  {
-    "sources": [
       "https://anilist.co/anime/187479"
     ],
     "title": "(Title to be Announced)",
@@ -776,15 +726,13 @@
   },
   {
     "sources": [
-      "https://anilist.co/anime/220874",
-      "https://blacknightparade.jp",
-      "https://en.wikipedia.org/wiki/Black_Night_Parade",
-      "https://ja.wikipedia.org/wiki/%E3%83%96%E3%83%A9%E3%83%83%E3%82%AF%E3%83%8A%E3%82%A4%E3%83%88%E3%83%91%E3%83%AC%E3%83%BC%E3%83%89",
-      "https://myanimelist.net/anime/65694",
-      "https://shikimori.one/animes/65694",
-      "https://twitter.com/yj_bnp"
+      "https://aoashi-pr.com",
+      "https://en.wikipedia.org/wiki/Aoashi#Anime",
+      "https://myanimelist.net/anime/65766",
+      "https://shikimori.one/animes/65766",
+      "https://twitter.com/aoashi_pr"
     ],
-    "title": "Black Night Parade",
+    "title": "Ao Ashi Season 2 Part 2",
     "type": "TV",
     "status": "UPCOMING",
     "animeSeason": {
@@ -792,14 +740,20 @@
       "year": null
     },
     "synonyms": [
-      "\u30d6\u30e9\u30c3\u30af\u30ca\u30a4\u30c8\u30d1\u30ec\u30fc\u30c9"
+      "Aoashi"
     ]
   },
   {
     "sources": [
-      "https://anilist.co/anime/220687"
+      "https://anilist.co/anime/221311",
+      "https://en.wikipedia.org/wiki/My_Hero_Academia#Theatrical_films",
+      "https://heroaca-movie.com",
+      "https://ja.wikipedia.org/wiki/%E5%83%95%E3%81%AE%E3%83%92%E3%83%BC%E3%83%AD%E3%83%BC%E3%82%A2%E3%82%AB%E3%83%87%E3%83%9F%E3%82%A2_(%E3%82%A2%E3%83%8B%E3%83%A1)",
+      "https://myanimelist.net/anime/65786",
+      "https://shikimori.one/animes/65786",
+      "https://twitter.com/heroaca_anime"
     ],
-    "title": "CHOPPER's Season 2",
+    "title": "Boku no Hero Academia the Movie 5",
     "type": "TV",
     "status": "UPCOMING",
     "animeSeason": {
@@ -807,17 +761,22 @@
       "year": null
     },
     "synonyms": [
-      "CHOPPER's \u30b7\u30fc\u30ba\u30f32"
+      "MHA Movie 5",
+      "New My Hero Academia Movie",
+      "\u5287\u5834\u7248 \u50d5\u306e\u30d2\u30fc\u30ed\u30fc\u30a2\u30ab\u30c7\u30df\u30a2 \uff08\u4eee\uff09"
     ]
   },
   {
     "sources": [
-      "https://anilist.co/anime/220698",
-      "https://myanimelist.net/anime/65641",
-      "https://shikimori.one/animes/65641",
-      "https://v.qq.com/x/cover/mzc00200dnap26f/q4103r53947.html"
+      "https://anilist.co/anime/220983",
+      "https://en.wikipedia.org/wiki/Ultimate_Exorcist_Kiyoshi",
+      "https://ja.wikipedia.org/wiki/%E6%82%AA%E7%A5%93%E5%A3%AB%E3%81%AE%E3%82%AD%E3%83%A8%E3%82%B7%E3%81%8F%E3%82%93",
+      "https://kiyoshikun-anime.jp",
+      "https://myanimelist.net/anime/65737",
+      "https://shikimori.one/animes/65737",
+      "https://twitter.com/kiyoshikunanime"
     ],
-    "title": "Douluo Dalu III: Longwang Chuanshuo",
+    "title": "Exorcist no Kiyoshi-kun",
     "type": "TV",
     "status": "UPCOMING",
     "animeSeason": {
@@ -825,18 +784,63 @@
       "year": null
     },
     "synonyms": [
-      "Combat Continent III",
-      "Soul Land 3: The Legend of the Dragon King",
-      "\u6597\u7f57\u5927\u96463\u9f99\u738b\u4f20\u8bf4"
+      "Ultimate Exorcist Kiyoshi",
+      "\u60aa\u7953\u58eb\u306e\u30ad\u30e8\u30b7\u304f\u3093"
     ]
   },
   {
     "sources": [
-      "https://anilist.co/anime/220733",
-      "https://myanimelist.net/anime/65653",
-      "https://shikimori.one/animes/65653"
+      "https://myanimelist.net/anime/65754",
+      "https://shikimori.one/animes/65754"
     ],
-    "title": "Hinekure Kishi to Fuwafuwa Himesama: Kojougurashi to Chiisana Ouchi",
+    "title": "Fate/Grand Order 11th Anniversary Movie: Cosmos in the Lostbelt",
+    "type": "TV",
+    "status": "FINISHED",
+    "animeSeason": {
+      "season": "TBA",
+      "year": null
+    },
+    "synonyms": []
+  },
+  {
+    "sources": [
+      "https://myanimelist.net/anime/65776",
+      "https://shikimori.one/animes/65776",
+      "https://twitter.com/GAROU_PR",
+      "https://www.snk-corp.co.jp/official/fatalfury-cotw"
+    ],
+    "title": "Garou Densetsu: CotW x Tekken 8",
+    "type": "TV",
+    "status": "FINISHED",
+    "animeSeason": {
+      "season": "TBA",
+      "year": null
+    },
+    "synonyms": []
+  },
+  {
+    "sources": [
+      "https://myanimelist.net/anime/65773",
+      "https://shikimori.one/animes/65773"
+    ],
+    "title": "Gintama x Cup Noodle: Jinsei ni wa Shoumonai Keihin-hen",
+    "type": "TV",
+    "status": "FINISHED",
+    "animeSeason": {
+      "season": "TBA",
+      "year": null
+    },
+    "synonyms": []
+  },
+  {
+    "sources": [
+      "https://anilist.co/anime/221027",
+      "https://en.wikipedia.org/wiki/Spring_Storm_and_Monster",
+      "https://harumon-anime.com",
+      "https://myanimelist.net/anime/65758",
+      "https://shikimori.one/animes/65758"
+    ],
+    "title": "Haru no Arashi to Monster",
     "type": "TV",
     "status": "UPCOMING",
     "animeSeason": {
@@ -844,8 +848,8 @@
       "year": null
     },
     "synonyms": [
-      "The Cynical Knight and Gentle Princess: Building Fairy Homes and a Life Together",
-      "\u3072\u306d\u304f\u308c\u9a0e\u58eb\u3068\u3075\u308f\u3075\u308f\u59eb\u69d8 \u53e4\u57ce\u66ae\u3089\u3057\u3068\u5c0f\u3055\u306a\u304a\u3046\u3061"
+      "Spring Storm and Monster",
+      "\u6625\u306e\u5d50\u3068\u30e2\u30f3\u30b9\u30bf\u30fc"
     ]
   },
   {
@@ -871,10 +875,104 @@
   },
   {
     "sources": [
-      "https://myanimelist.net/anime/65647",
-      "https://shikimori.one/animes/65647"
+      "https://anilist.co/anime/221229",
+      "https://hoshitabi-pr.com",
+      "https://myanimelist.net/anime/65778",
+      "https://shikimori.one/animes/65778",
+      "https://twitter.com/hoshitabi_pr"
     ],
-    "title": "Mahora",
+    "title": "Hoshi Tabi Shounen",
+    "type": "TV",
+    "status": "UPCOMING",
+    "animeSeason": {
+      "season": "TBA",
+      "year": null
+    },
+    "synonyms": [
+      "Hoshitabi Shounen",
+      "Planetarium Ghost Travel",
+      "Star Tripper",
+      "\u661f\u65c5\u5c11\u5e74"
+    ]
+  },
+  {
+    "sources": [
+      "https://anilist.co/anime/221343"
+    ],
+    "title": "Katekyou Hitman REBORN! (Shin Anime)",
+    "type": "TV",
+    "status": "UPCOMING",
+    "animeSeason": {
+      "season": "TBA",
+      "year": null
+    },
+    "synonyms": [
+      "RE! Anime!",
+      "REBORN! New Anime Project",
+      "\u5bb6\u5ead\u6559\u5e2b\u30d2\u30c3\u30c8\u30de\u30f3REBORN! (\u65b0\u30a2\u30cb\u30e1)"
+    ]
+  },
+  {
+    "sources": [
+      "https://kinro.ntv.co.jp/lineup/20261211",
+      "https://myanimelist.net/anime/65753",
+      "https://shikimori.one/animes/65753",
+      "https://twitter.com/kusuriya_PR"
+    ],
+    "title": "Kusuriya no Hitorigoto: Itsuwari no Hi to Saigo no Butai",
+    "type": "TV",
+    "status": "FINISHED",
+    "animeSeason": {
+      "season": "TBA",
+      "year": null
+    },
+    "synonyms": [
+      "Kusuriya no Hitorigoto 2nd Season Recap"
+    ]
+  },
+  {
+    "sources": [
+      "https://myanimelist.net/anime/65783",
+      "https://shikimori.one/animes/65783"
+    ],
+    "title": "Lampmoss Coffee",
+    "type": "TV",
+    "status": "FINISHED",
+    "animeSeason": {
+      "season": "TBA",
+      "year": null
+    },
+    "synonyms": [
+      "Project PRISMation"
+    ]
+  },
+  {
+    "sources": [
+      "https://anilist.co/anime/221308",
+      "https://atfbg-anime.com",
+      "https://myanimelist.net/anime/65785",
+      "https://shikimori.one/animes/65785",
+      "https://twitter.com/atfbg_anime"
+    ],
+    "title": "Last Boss Shoujo Akari: Watashi yori Tsuyoi Yatsu ni Ai ni Gendai ni Iku",
+    "type": "TV",
+    "status": "UPCOMING",
+    "animeSeason": {
+      "season": "TBA",
+      "year": null
+    },
+    "synonyms": [
+      "Akari The Final Boss Girl",
+      "Akari The Final Boss Girl: I\u2019m Going to the Modern Age to Find Someone Stronger Than Me",
+      "\u30e9\u30b9\u30dc\u30b9\u5c11\u5973\u30a2\u30ab\u30ea \uff5e\u30ef\u30bf\u30b7\u3088\u308a\u5f37\u3044\u3084\u3064\u306b\u4f1a\u3044\u306b\u73fe\u4ee3\u306b\u884c\u304f\uff5e"
+    ]
+  },
+  {
+    "sources": [
+      "https://myanimelist.net/anime/65770",
+      "https://shikimori.one/animes/65770"
+    ],
+    "title": "Little Twin Stars: Hajimari no Monogatari",
     "type": "TV",
     "status": "FINISHED",
     "animeSeason": {
@@ -885,10 +983,13 @@
   },
   {
     "sources": [
-      "https://anilist.co/anime/220835",
-      "https://myanimelist.net/anime/65682"
+      "https://anilist.co/anime/221222",
+      "https://mado-movie.com",
+      "https://myanimelist.net/anime/65775",
+      "https://shikimori.one/animes/65775",
+      "https://twitter.com/mado___movie"
     ],
-    "title": "Maydare Tensei Monogatari",
+    "title": "Mado",
     "type": "TV",
     "status": "UPCOMING",
     "animeSeason": {
@@ -896,8 +997,8 @@
       "year": null
     },
     "synonyms": [
-      "Tales of Reincarnation in Maydare: This World's Worst Witch",
-      "\u30e1\u30a4\u30c7\u30fc\u30a2\u8ee2\u751f\u7269\u8a9e"
+      "Window between us",
+      "\u7a93 (2027)"
     ]
   },
   {
@@ -938,15 +1039,10 @@
   },
   {
     "sources": [
-      "https://anidb.net/anime/20598",
-      "https://anilist.co/anime/220827",
-      "https://myanimelist.net/anime/65680",
-      "https://shikimori.one/animes/65680",
-      "https://tsumiki-ogami.com",
-      "https://twitter.com/tsumiki_anime",
-      "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=41659"
+      "https://anilist.co/anime/221169",
+      "https://myanimelist.net/anime/65767"
     ],
-    "title": "Ogami Tsumiki to Kinichijou.",
+    "title": "Ochikobore Eji Minarai no Shounen. (Jitsu wa) Saikyou Saiaku no Ansatsusha.",
     "type": "TV",
     "status": "UPCOMING",
     "animeSeason": {
@@ -954,97 +1050,7 @@
       "year": null
     },
     "synonyms": [
-      "Tsumiki Ogami & the Strange Everyday Life.",
-      "Tsumiki Ogami's Not-So-Ordinary Life",
-      "\u5c3e\u5b88\u3064\u307f\u304d\u3068\u5947\u65e5\u5e38\u3002"
-    ]
-  },
-  {
-    "sources": [
-      "https://aipri.jp/anime/special/onegai",
-      "https://myanimelist.net/anime/65658",
-      "https://shikimori.one/animes/65658",
-      "https://twitter.com/aipri_animepr"
-    ],
-    "title": "Onegai AiPri 2nd Season",
-    "type": "TV",
-    "status": "UPCOMING",
-    "animeSeason": {
-      "season": "TBA",
-      "year": null
-    },
-    "synonyms": []
-  },
-  {
-    "sources": [
-      "https://myanimelist.net/anime/65651",
-      "https://myanimelist.net/anime/65689",
-      "https://shikimori.one/animes/65651",
-      "https://shikimori.one/animes/65689"
-    ],
-    "title": "Oshaberi Jewelry to Kaitou no Mure",
-    "type": "TV",
-    "status": "FINISHED",
-    "animeSeason": {
-      "season": "TBA",
-      "year": null
-    },
-    "synonyms": [
-      "Project PRISMation"
-    ]
-  },
-  {
-    "sources": [
-      "https://myanimelist.net/anime/65662",
-      "https://projectmoon.studio",
-      "https://shikimori.one/animes/65662"
-    ],
-    "title": "Project Moon 10th Anniversary Animation",
-    "type": "TV",
-    "status": "FINISHED",
-    "animeSeason": {
-      "season": "TBA",
-      "year": null
-    },
-    "synonyms": []
-  },
-  {
-    "sources": [
-      "https://anilist.co/anime/220760",
-      "https://myanimelist.net/anime/65663"
-    ],
-    "title": "Sekigan, Sekiwan, Sekkyaku no Majutsushi: Mori no Koya ni Komotteitara Haya 2000-Nen. Kizukeba Majin to Yobareteita. Boku wa Tada Majutsu no Tankyuu wo Shitai Dake nanoni",
-    "type": "TV",
-    "status": "UPCOMING",
-    "animeSeason": {
-      "season": "TBA",
-      "year": null
-    },
-    "synonyms": [
-      "The One-Eyed, One-Armed, One-Legged Sorcerer",
-      "\u96bb\u773c\u30fb\u96bb\u8155\u30fb\u96bb\u811a\u306e\u9b54\u8853\u5e2b\u301c\u68ee\u306e\u5c0f\u5c4b\u306b\u7c60\u3063\u3066\u3044\u305f\u3089\u65e92000\u5e74\u3002\u6c17\u3065\u3051\u3070\u9b54\u795e\u3068\u547c\u3070\u308c\u3066\u3044\u305f\u3002\u50d5\u306f\u305f\u3060\u9b54\u8853\u306e\u63a2\u6c42\u3092\u3057\u305f\u3044\u3060\u3051\u306a\u306e\u306b"
-    ]
-  },
-  {
-    "sources": [
-      "https://anilist.co/anime/220876",
-      "https://myanimelist.net/anime/65693",
-      "https://shikimori.one/animes/65693",
-      "https://ten-maho.com",
-      "https://twitter.com/ten_maho_anime"
-    ],
-    "title": "Tensei Majo wa Horobi wo Tsugeru",
-    "type": "TV",
-    "status": "UPCOMING",
-    "animeSeason": {
-      "season": "TBA",
-      "year": null
-    },
-    "synonyms": [
-      "A Reincarnated Witch Spells Doom",
-      "In Which a Witch Casts the Curse of Death",
-      "The Reborn Witch Foretells Destruction",
-      "\u8ee2\u751f\u9b54\u5973\u306f\u6ec5\u3073\u3092\u544a\u3052\u308b"
+      "\u843d\u3061\u3053\u307c\u308c\u885b\u58eb\u898b\u7fd2\u3044\u306e\u5c11\u5e74\u3002\uff08\u5b9f\u306f\uff09\u6700\u5f37\u6700\u60aa\u306e\u6697\u6bba\u8005\u3002"
     ]
   },
   {
@@ -1065,19 +1071,19 @@
   },
   {
     "sources": [
-      "https://anilist.co/anime/220817",
-      "https://myanimelist.net/anime/65675"
+      "https://myanimelist.net/anime/65752",
+      "https://shikimori.one/animes/65752",
+      "https://twitter.com/yanineko_anime"
     ],
-    "title": "Yancha Gal no Anjou-san",
+    "title": "Yani Neko Mini Anime #EX",
     "type": "TV",
-    "status": "UPCOMING",
+    "status": "ONGOING",
     "animeSeason": {
       "season": "TBA",
       "year": null
     },
     "synonyms": [
-      "Anjo the Mischievous Gal",
-      "\u3084\u3093\u3061\u3083\u30ae\u30e3\u30eb\u306e\u5b89\u57ce\u3055\u3093"
+      "Chainsmoker Cat Mini Anime #EX"
     ]
   },
   {
