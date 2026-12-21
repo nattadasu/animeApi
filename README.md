@@ -230,7 +230,7 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 20 December 2026 10:39:27 UTC
+Last updated: 21 December 2026 12:40:43 UTC
 <!-- /updated -->
 
 <!-- counters -->
@@ -244,14 +244,14 @@ Last updated: 20 December 2026 10:39:27 UTC
 | Annict             |     13182 |
 | Hikka              |     30256 |
 | IMDb               |      6341 |
-| Kaize              |     24750 |
+| Kaize              |     24751 |
 | Kitsu              |     22510 |
 | Letterboxd         |      1264 |
 | LiveChart          |     12538 |
 | MyAnimeList        |     31189 |
 | Nautiljon          |      9134 |
 | Notify.moe         |     16762 |
-| Otak Otaku         |      3155 |
+| Otak Otaku         |      3158 |
 | Shikimori          |     31189 |
 | Shoboi/Syobocal    |      6354 |
 | Silver Yasha       |      5446 |
@@ -353,8 +353,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1797763167,
-    "iso": "2026-12-20T10:39:27.517288+00:00"
+    "timestamp": 1797856843,
+    "iso": "2026-12-21T12:40:43.277192+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -388,14 +388,14 @@ GET /status
     "annict": 13182,
     "hikka": 30256,
     "imdb": 6341,
-    "kaize": 24750,
+    "kaize": 24751,
     "kitsu": 22510,
     "letterboxd": 1264,
     "livechart": 12538,
     "myanimelist": 31189,
     "nautiljon": 9134,
     "notify": 16762,
-    "otakotaku": 3155,
+    "otakotaku": 3158,
     "shikimori": 31189,
     "shoboi": 6354,
     "silveryasha": 5446,
@@ -483,7 +483,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/20/2026 10:39:27 UTC
+Updated on 12/21/2026 12:40:43 UTC
 ```
 <!-- /updated-txt -->
 
