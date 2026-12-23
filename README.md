@@ -230,30 +230,30 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 22 December 2026 12:28:25 UTC
+Last updated: 23 December 2026 12:05:23 UTC
 <!-- /updated -->
 
 <!-- counters -->
 | Platform           |     Count |
 | :----------------- | --------: |
 | aniDB              |     14783 |
-| AniList            |     22714 |
+| AniList            |     22717 |
 | Anime News Network |     12798 |
 | Anime-Planet       |     26946 |
 | aniSearch          |     21403 |
-| Annict             |     13182 |
+| Annict             |     13198 |
 | Hikka              |     30256 |
 | IMDb               |      6341 |
-| Kaize              |     24751 |
+| Kaize              |     24757 |
 | Kitsu              |     22510 |
 | Letterboxd         |      1264 |
 | LiveChart          |     12538 |
-| MyAnimeList        |     31189 |
+| MyAnimeList        |     31190 |
 | Nautiljon          |      9134 |
 | Notify.moe         |     16762 |
-| Otak Otaku         |      3160 |
-| Shikimori          |     31189 |
-| Shoboi/Syobocal    |      6354 |
+| Otak Otaku         |      3161 |
+| Shikimori          |     31190 |
+| Shoboi/Syobocal    |      6368 |
 | Silver Yasha       |      5446 |
 | SIMKL              |     14764 |
 | The Movie Database |      8445 |
@@ -353,8 +353,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1797942505,
-    "iso": "2026-12-22T12:28:25.579645+00:00"
+    "timestamp": 1798027523,
+    "iso": "2026-12-23T12:05:23.407866+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -381,23 +381,23 @@ GET /status
   "website": "https://animeapi.my.id",
   "counts": {
     "anidb": 14783,
-    "anilist": 22714,
+    "anilist": 22717,
     "animenewsnetwork": 12798,
     "animeplanet": 26946,
     "anisearch": 21403,
-    "annict": 13182,
+    "annict": 13198,
     "hikka": 30256,
     "imdb": 6341,
-    "kaize": 24751,
+    "kaize": 24757,
     "kitsu": 22510,
     "letterboxd": 1264,
     "livechart": 12538,
-    "myanimelist": 31189,
+    "myanimelist": 31190,
     "nautiljon": 9134,
     "notify": 16762,
-    "otakotaku": 3160,
-    "shikimori": 31189,
-    "shoboi": 6354,
+    "otakotaku": 3161,
+    "shikimori": 31190,
+    "shoboi": 6368,
     "silveryasha": 5446,
     "simkl": 14764,
     "themoviedb": 8445,
@@ -483,7 +483,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/22/2026 12:28:25 UTC
+Updated on 12/23/2026 12:05:23 UTC
 ```
 <!-- /updated-txt -->
 
