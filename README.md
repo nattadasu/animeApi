@@ -57,7 +57,7 @@ and [arm] by [kawaiioverflow][ko], while adding support for more databases.
   * [Get latency report](#get-latency-report)
   * [Get updated date and time](#get-updated-date-and-time)
   * [Get all items in Array (Master Array)](#get-all-items-in-array-master-array)
-  * [Fetch all item as TSV (Tab Separated Values) file](#fetch-all-item-as-tsv-tab-separated-values-file)
+  * [View all items as TSV (Tab Separated Values) file](#view-all-items-as-tsv-tab-separated-values-file)
   * [Get anime relation mapping data](#get-anime-relation-mapping-data)
     * [Provider exclusive rules](#provider-exclusive-rules)
       * [Kitsu](#kitsu)
@@ -290,11 +290,159 @@ your fork. You may also download and cache our [TSV][tsvdb]/[JSON][jsondb]
 datasets daily instead, as they contain all the mappings served by our API
 and will be much faster.
 
-[tsvdb]: #fetch-all-item-as-tsv-tab-separated-values-file
+[tsvdb]: #view-all-items-as-tsv-tab-separated-values-file
 [jsondb]: #get-all-items-in-array-master-array
 
-Once you have forked the repository, visit
-the [Vercel Project Import](https://vercel.com/import/project) page to get started.
+### Deployment
+
+Choose a deployment target below. The API and generated data live on the
+default `v3` branch.
+
+<details>
+<summary><strong>Vercel</strong> — bundled-TSV serverless deployment</summary>
+
+This is the simplest deployment and needs no external database. `vercel.json`
+installs dependencies with `uv sync --extra generator` and rewrites every path
+to the Flask app in `api/index.py`. Lookups use the TSV bundled with the
+deployment when pandas/pickle are unavailable.
+
+1. Fork this repository and import it with the
+   [Vercel Project Import](https://vercel.com/import/project) page.
+2. Use the repository root as the Root Directory and `v3` as the Production
+   Branch.
+3. Deploy. No environment variables are required for the API itself.
+4. Verify the deployment:
+
+   ```sh
+   curl https://<your-deployment>/status
+   curl https://<your-deployment>/myanimelist/1
+   curl https://<your-deployment>/heartbeat
+   ```
+
+Pushes to `v3` redeploy the function. The scheduled database workflow commits
+generated data to `v3`; a Vercel deployment serves the TSV included in that
+deployment, so data updates take effect after the corresponding redeploy.
+
+</details>
+
+<details>
+<summary><strong>Cloudflare Worker + D1</strong> — indexed lookup deployment</summary>
+
+The Worker entry point is `api/worker.py`. It reuses the Flask app, serves the
+favicon from the `./public` static-assets directory, and resolves supported
+lookups through the `ANIMEAPI_DB` D1 binding instead of parsing the TSV in each
+isolate.
+
+#### Prerequisites
+
+* A Cloudflare account
+* `uv` for Python dependencies and `pywrangler`
+* Node.js/npm available to `pywrangler`/Wrangler
+
+#### 1. Create and bind the D1 database
+
+```sh
+uv sync --extra generator
+uv run pywrangler d1 create animeapi
+```
+
+If Wrangler offers to update the configuration, keep or set:
+
+* `database_name`: `animeapi`
+* `binding`: `ANIMEAPI_DB` — this exact name is used by `api/worker.py`
+* `database_id`: the ID printed when the database is created
+
+When asked whether local development should use the remote database, choose
+**no** so local testing stays isolated.
+
+For automatic synchronization from GitHub Actions, add repository secrets:
+
+* `CLOUDFLARE_API_TOKEN` — a token permitted to edit D1 databases
+* `CLOUDFLARE_ACCOUNT_ID`
+
+#### 2. Seed and test the local D1 database
+
+```sh
+uv run pywrangler d1 migrations apply ANIMEAPI_DB --local --force
+uv run python scripts/export_worker_d1.py \
+  --output .wrangler/animeapi-d1-seed.sql
+uv run pywrangler d1 execute ANIMEAPI_DB --local \
+  --file .wrangler/animeapi-d1-seed.sql --yes
+uv run pywrangler dev
+```
+
+In another terminal, verify the Worker:
+
+```sh
+curl http://127.0.0.1:8787/heartbeat
+curl http://127.0.0.1:8787/status
+curl http://127.0.0.1:8787/myanimelist/1
+```
+
+#### 3. Seed production and deploy
+
+Apply migrations before importing data:
+
+```sh
+uv run python scripts/export_worker_d1.py \
+  --output .wrangler/animeapi-d1-seed.sql
+uv run pywrangler d1 migrations apply ANIMEAPI_DB --remote --force
+uv run pywrangler d1 execute ANIMEAPI_DB --remote \
+  --file .wrangler/animeapi-d1-seed.sql --yes
+uv run pywrangler d1 execute ANIMEAPI_DB --remote \
+  --command "SELECT source_sha256, row_count \
+  FROM anime_data_sync_state WHERE id = 1;"
+uv run pywrangler deploy
+curl https://<your-worker>/heartbeat
+curl https://<your-worker>/myanimelist/1
+```
+
+#### Updates, retries, and rollback
+
+The `[v3] Generate Database` workflow hashes `api/animeapi.tsv` before and
+after generation. When that hash changes, when a push changes the TSV, or when
+`force_d1_sync` is enabled, it applies D1 migrations, skips the import only if
+the stored source hash already matches, imports a staged replacement dataset,
+and verifies the stored hash and row count afterward. This sync updates data
+only; deploy Worker code separately with `uv run pywrangler deploy`.
+
+To refresh D1 manually, regenerate and import the seed with the production
+commands above. To roll back to an earlier TSV revision:
+
+```sh
+git show <previous-revision>:api/animeapi.tsv > .wrangler/previous-animeapi.tsv
+uv run python scripts/export_worker_d1.py \
+  --source .wrangler/previous-animeapi.tsv \
+  --output .wrangler/animeapi-d1-rollback.sql
+uv run pywrangler d1 execute ANIMEAPI_DB --remote \
+  --file .wrangler/animeapi-d1-rollback.sql --yes
+```
+
+The export script stages the complete replacement before swapping it into
+`anime_data`, batches INSERT statements by both row count and encoded byte
+size, and records the TSV SHA-256 and row count in `anime_data_sync_state`.
+
+If lookups return `503` while `/status` works, check that the deployed Worker
+uses the intended D1 `database_id`, the binding is named `ANIMEAPI_DB`, and the
+remote migrations and seed have both been applied.
+
+</details>
+
+<details>
+<summary><strong>Local Flask server</strong> — development and smoke tests</summary>
+
+```sh
+uv sync --extra generator
+uv run python -m api
+curl http://127.0.0.1:3000/status
+curl http://127.0.0.1:3000/myanimelist/1
+```
+
+`api/__main__.py` starts Flask on port 3000 with the debugger enabled, so use
+it for development and smoke tests rather than as a production server. The TSV
+is loaded and indexed in process; restart the server after changing the data.
+
+</details>
 
 ### Response Headers
 
@@ -504,13 +652,12 @@ or
 GET /aa.json
 ```
 
-### Fetch all item as TSV (Tab Separated Values) file
+### View all items as TSV (Tab Separated Values) file
 
 > [!TIP]
 >
-> Use this endpoint if you want to import the data to spreadsheet.
-
-MIME Type: `text/tab-separated-values`
+> This endpoint redirects to the master TSV file in the GitHub repository. Use the
+> **Raw** button on GitHub to download or import the TSV into a spreadsheet.
 
 ```http
 GET /animeApi.tsv
@@ -1159,8 +1306,6 @@ Add the following schema URI to your JSON file.
 
 You can also read human-readable schema in [JSON Schema](api/SCHEMA.md) if you
 want to create your own wrapper.
-
-</details>
 
 ## Acknowledgements
 

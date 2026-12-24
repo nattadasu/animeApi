@@ -1,4 +1,5 @@
 {
+    "installCommand": "uv sync --extra generator",
     "rewrites": [
         {
             "source": "/(.*)",

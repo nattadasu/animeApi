@@ -96,15 +96,16 @@ paths:
                 example: "https://raw.githubusercontent.com/nattadasu/animeApi/v3/database/animeapi.json"
   /animeapi.tsv:
     get:
-      summary: Fetch all items as TSV
-      description: Returns all anime mappings in a tab-separated values (TSV) file.
+      summary: Open all items as TSV on GitHub
+      description: Redirects to the master TSV file in the GitHub repository.
       responses:
-        "200":
-          description: A TSV file with all anime data.
-          content:
-            text/tab-separated-values:
+        "302":
+          description: Redirect to the master TSV file on GitHub.
+          headers:
+            Location:
               schema:
                 type: string
+              example: "https://github.com/nattadasu/animeApi/blob/v3/api/animeapi.tsv"
   /schema.json:
     get:
       summary: Get JSON schema

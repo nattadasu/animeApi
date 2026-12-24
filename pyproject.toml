@@ -3,23 +3,31 @@ name = "animeapi"
 version = "0.1.0"
 description = "Anime relation mapping API"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.12"
 dependencies = [
+    "asgiref>=3.8.1",
+    "flask>=3.0.3",
+]
+
+[project.optional-dependencies]
+generator = [
     "alive-progress>=3.1.5",
     "beautifulsoup4>=4.12.3",
+    "certifi>=2026.10.19",
     "cloudscraper>=1.2.71",
     "fake-useragent>=1.5.1",
-    "flask>=3.0.3",
-    "thefuzz>=0.22.1",
     "jsonschema>=4.22.0",
     "pandas>=2.2.2",
     "python-dotenv>=1.0.1",
     "python-levenshtein>=0.25.1",
     "python-slugify>=8.0.4",
-    "requests>=2.32.3",
+    "requests>=2.34.2",
+    "thefuzz>=0.22.1",
     "zstandard>=0.22.0",
 ]
 
 [dependency-groups]
-dev = []
+dev = [
+    "workers-py>=1.0.0",
+]
 

@@ -39,7 +39,7 @@ jobs:
           python-version-file: ".python-version"
 
       - name: Install dependencies
-        run: uv sync --frozen
+        run: uv sync --frozen --extra generator
 
       - name: Fetch future seasonal data
         run: uv run python3 scripts/fetch_future_seasons.py

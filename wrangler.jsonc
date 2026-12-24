@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "animeapi",
+  "main": "api/worker.py",
+  "compatibility_date": "2025-03-01",
+  "compatibility_flags": ["python_workers"],
+  "assets": {
+    "directory": "./public"
+  },
+  "d1_databases": [
+    {
+      "binding": "ANIMEAPI_DB",
+      "database_name": "animeapi",
+      "database_id": "04de8deb-bb51-4b11-b93e-97ed385fa51a",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "rules": [
+    {
+      "type": "Text",
+      "globs": [
+        "status.json",
+        "schema.json",
+        "openapi.yaml",
+        ".server_updated"
+      ],
+      "fallthrough": true
+    }
+  ]
+}

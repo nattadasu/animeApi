@@ -3,7 +3,10 @@
 from dataclasses import asdict, dataclass
 from typing import Any
 
-import pandas as pd
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
 
 
 @dataclass
@@ -52,17 +55,17 @@ class AnimeEntry:
         return asdict(self)
 
 
-def row_to_entry(row: pd.Series) -> AnimeEntry:
+def row_to_entry(row: dict[str, Any]) -> AnimeEntry:
     """
-    Convert pandas Series row to AnimeEntry dataclass
+    Convert a row mapping to AnimeEntry dataclass
 
-    :param row: Pandas Series representing a row
+    :param row: Mapping representing a row
     :return: AnimeEntry instance
     """
 
     def safe_convert(val, target_type):
         """Safely convert value, returning None for NaN/empty"""
-        if pd.isna(val) or val == "":
+        if val is None or val == "" or (pd is not None and pd.isna(val)):
             return None
         if target_type is bool:
             if isinstance(val, bool):

@@ -23,6 +23,10 @@ on:
         description: "Force database regeneration and commit even with no git changes"
         type: boolean
         default: false
+      force_d1_sync:
+        description: "Rebuild and upload the D1 lookup data"
+        type: boolean
+        default: false
   schedule:
     - cron: "0 5 * * *"
   push:
@@ -34,8 +38,9 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "api/index.py"
+      - "api/animeapi.tsv"
       - "api/robots.txt"
-      - "api/favicon.ico"
+      - "public/favicon.ico"
 
 permissions:
   contents: write
@@ -57,6 +62,7 @@ env:
   FORCE_FETCH_KAIZE: ${{ github.event.inputs.force_fetch_kaize || 'false' }}
   FORCE_FETCH_OTAKOTAKU: ${{ github.event.inputs.force_fetch_otakotaku || 'false' }}
   FORCE_DUMP: ${{ github.event.inputs.force_dump || 'false' }}
+  FORCE_D1_SYNC: ${{ github.event.inputs.force_d1_sync || 'false' }}
 
 jobs:
   build:
@@ -104,20 +110,32 @@ jobs:
           python-version-file: ".python-version"
 
       - name: Install dependencies
-        run: uv sync --frozen
+        run: uv sync --frozen --extra generator
 
       - name: Load secrets to environment
         uses: oNaiPs/secrets-to-env-action@v1
         with:
           secrets: ${{ toJSON(secrets) }}
 
-      - name: Snapshot status before generation
+      - name: Snapshot data before generation
+        id: snapshot
         run: |
           if [ -f api/status.json ]; then
             cp api/status.json /tmp/status_before.json
           else
             echo '{}' > /tmp/status_before.json
           fi
+          tsv_sha256=$(sha256sum api/animeapi.tsv | cut -d ' ' -f 1)
+          echo "tsv_sha256=$tsv_sha256" >> "$GITHUB_OUTPUT"
+
+          tsv_changed_on_push=false
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]] && jq -e '
+            [.commits[]? | (.added[]?, .modified[]?, .removed[]?)]
+            | index("api/animeapi.tsv") != null
+          ' "$GITHUB_EVENT_PATH" > /dev/null; then
+            tsv_changed_on_push=true
+          fi
+          echo "tsv_changed_on_push=$tsv_changed_on_push" >> "$GITHUB_OUTPUT"
 
       - name: Generate database
         run: uv run python3 generator
@@ -156,6 +174,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit and push changes
+        id: commit
+        env:
+          TSV_SHA256_BEFORE: ${{ steps.snapshot.outputs.tsv_sha256 }}
         run: |
           if [[ -n $(git status --porcelain) ]]; then
             git add .
@@ -164,3 +185,69 @@ jobs:
           else
             echo "No changes to commit"
           fi
+
+          tsv_sha256_after=$(sha256sum api/animeapi.tsv | cut -d ' ' -f 1)
+          echo "tsv_sha256_after=$tsv_sha256_after" >> "$GITHUB_OUTPUT"
+          if [[ "$TSV_SHA256_BEFORE" != "$tsv_sha256_after" ]]; then
+            echo "tsv_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tsv_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Refresh D1 lookup data
+        if: >-
+          steps.commit.outputs.tsv_changed == 'true' ||
+          steps.snapshot.outputs.tsv_changed_on_push == 'true' ||
+          env.FORCE_D1_SYNC == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TSV_SHA256: ${{ steps.commit.outputs.tsv_sha256_after }}
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" || -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+            echo "::error::Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets before enabling D1 sync."
+            exit 1
+          fi
+          if grep -q '00000000-0000-0000-0000-000000000000' wrangler.jsonc; then
+            echo "::error::Replace the placeholder D1 database_id in wrangler.jsonc."
+            exit 1
+          fi
+          if [[ -z "${TSV_SHA256:-}" ]]; then
+            echo "::error::Missing TSV SHA-256 from the commit step."
+            exit 1
+          fi
+
+          uv run pywrangler d1 migrations apply ANIMEAPI_DB --remote --force
+
+          current_state="$(
+            uv run pywrangler d1 execute ANIMEAPI_DB --remote --json \
+              --command "SELECT source_sha256 FROM anime_data_sync_state WHERE id = 1;" \
+            | sed -n '/^\[/,$p'
+          )"
+          current_sha="$(printf '%s\n' "$current_state" | jq -r '.[0].results[0].source_sha256 // empty')"
+          if [[ "$FORCE_D1_SYNC" != "true" && "$current_sha" == "$TSV_SHA256" ]]; then
+            echo "D1 already matches TSV sha256=$TSV_SHA256; skipping import."
+            exit 0
+          fi
+
+          uv run python scripts/export_worker_d1.py \
+            --source api/animeapi.tsv \
+            --output "$RUNNER_TEMP/animeapi-d1-seed.sql"
+          uv run pywrangler d1 execute ANIMEAPI_DB --remote \
+            --file "$RUNNER_TEMP/animeapi-d1-seed.sql" --yes
+
+          expected_rows="$(python3 -c 'import csv; f=open("api/animeapi.tsv", encoding="utf-8", newline=""); print(sum(1 for _ in csv.DictReader(f, delimiter="\t")))')"
+          verified_state="$(
+            uv run pywrangler d1 execute ANIMEAPI_DB --remote --json \
+              --command "SELECT source_sha256, row_count FROM anime_data_sync_state WHERE id = 1;" \
+            | sed -n '/^\[/,$p'
+          )"
+          verified_sha="$(printf '%s\n' "$verified_state" | jq -r '.[0].results[0].source_sha256 // empty')"
+          verified_rows="$(printf '%s\n' "$verified_state" | jq -r '.[0].results[0].row_count // empty')"
+          if [[ "$verified_sha" != "$TSV_SHA256" || "$verified_rows" != "$expected_rows" ]]; then
+            echo "::error::D1 verification failed (expected sha256=$TSV_SHA256 rows=$expected_rows; got sha256=$verified_sha rows=$verified_rows)."
+            exit 1
+          fi
+          echo "D1 verified: $verified_rows rows from TSV sha256=$verified_sha"

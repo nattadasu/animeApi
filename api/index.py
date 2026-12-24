@@ -6,6 +6,7 @@ import json
 import re
 from datetime import UTC
 from datetime import datetime as dtime
+from pathlib import Path
 from time import time
 from typing import Any, TypedDict
 from urllib.parse import unquote
@@ -22,7 +23,7 @@ from flask import (
 from werkzeug.wrappers import Response as wzResponse
 
 try:
-    from .data_loader import lookup_by_platform_id
+    from .data_loader import get_worker_lookup, lookup_by_platform_id
     from .utils import (
         alias_get,
         clean_platform_id,
@@ -30,7 +31,7 @@ try:
         resolve_platform,
     )
 except ImportError:
-    from data_loader import lookup_by_platform_id
+    from data_loader import get_worker_lookup, lookup_by_platform_id
     from utils import (
         alias_get,
         clean_platform_id,
@@ -42,8 +43,10 @@ app = Flask(__name__)
 
 runtime = time()
 
+_API_DIR = Path(__file__).resolve().parent
+
 # Load status data for headers
-with open("api/status.json", "r", encoding="utf-8") as _status_file:
+with open(_API_DIR / "status.json", "r", encoding="utf-8") as _status_file:
     _status_data = json.loads(_status_file.read())
     API_VERSION = "v3"
     API_UPDATED = str(_status_data["updated"]["timestamp"])
@@ -52,7 +55,7 @@ with open("api/status.json", "r", encoding="utf-8") as _status_file:
 # Load server updated timestamp (for Vercel compatibility)
 def _get_server_updated() -> str:
     try:
-        with open("api/.server_updated", "r", encoding="utf-8") as _server_file:
+        with open(_API_DIR / ".server_updated", "r", encoding="utf-8") as _server_file:
             return _server_file.read().strip()
     except FileNotFoundError:
         # Fallback to git if .server_updated doesn't exist (local development)
@@ -70,7 +73,7 @@ def _get_server_updated() -> str:
         except (
             subprocess.CalledProcessError,
             subprocess.TimeoutExpired,
-            FileNotFoundError,
+            OSError,
         ):
             # If git is not available or fails, use current timestamp
             return str(int(time()))
@@ -97,14 +100,22 @@ def platform_id_content(platform: str, platform_id: int | str) -> dict[str, Any]
     """
     platform_id = clean_platform_id(str(platform_id))
 
-    # Use TSV lookup
+    # Cloudflare Workers inject the indexed D1 result for this request.
+    worker_lookup, worker_entry = get_worker_lookup(platform, platform_id)
+    if worker_lookup:
+        if worker_entry is not None:
+            return worker_entry
+        raise KeyError(f"Platform {platform} with ID {platform_id} not found")
+
+    # Vercel and local development use the bundled TSV lookup.
     entry = lookup_by_platform_id(platform, platform_id)
     if entry:
         return entry.to_dict()
 
     # Fallback to JSON for backward compatibility
     try:
-        with open(f"database/{platform}_object.json", "r", encoding="utf-8") as file_:
+        object_path = _API_DIR.parent / "database" / f"{platform}_object.json"
+        with open(object_path, "r", encoding="utf-8") as file_:
             data = json.loads(file_.read())
         return data[str(platform_id)]
     except (FileNotFoundError, KeyError):
@@ -136,8 +147,7 @@ def index():
 @app.route("/status", methods=["GET"])
 def status():
     """Status route"""
-    with open("api/status.json", "r", encoding="utf-8") as file_:
-        return jsonify(json.loads(file_.read()))
+    return jsonify(_status_data)
 
 
 @app.route("/heartbeat", methods=["GET"])
@@ -175,14 +185,18 @@ def heartbeat():
 @app.route("/favicon.ico", methods=["GET"])
 def favicon():
     """Favicon route, if browser/SEO bot requests it"""
-    return send_from_directory(".", "favicon.ico", mimetype="image/vnd.microsoft.icon")
+    return send_from_directory(
+        _API_DIR.parent / "public",
+        "favicon.ico",
+        mimetype="image/vnd.microsoft.icon",
+    )
 
 
 @app.route("/schema.json", methods=["GET"])
 @app.route("/schema", methods=["GET"])
 def schema_json():
     """Schema route"""
-    with open("api/schema.json", "r", encoding="utf-8") as file_:
+    with open(_API_DIR / "schema.json", "r", encoding="utf-8") as file_:
         return jsonify(json.loads(file_.read()))
 
 
@@ -190,14 +204,13 @@ def schema_json():
 @app.route("/openapi", methods=["GET"])
 def openapi_yaml():
     """OpenAPI Specification route"""
-    return send_from_directory("api", "openapi.yaml", mimetype="text/yaml")
+    return send_from_directory(_API_DIR, "openapi.yaml", mimetype="text/yaml")
 
 
 @app.route("/updated", methods=["GET"])
 def updated():
     """Updated route"""
-    with open("api/status.json", "r", encoding="utf-8") as file_:
-        updated_time = json.loads(file_.read())["updated"]["timestamp"]
+    updated_time = _status_data["updated"]["timestamp"]
     formatted_time = dtime.fromtimestamp(updated_time, tz=UTC).strftime(
         "%m/%d/%Y %H:%M:%S UTC"
     )
@@ -207,7 +220,7 @@ def updated():
 @app.route("/robots.txt", methods=["GET"])
 def robots():
     """Robots route"""
-    with open("api/robots.txt", "r", encoding="utf-8") as file_:
+    with open(_API_DIR / "robots.txt", "r", encoding="utf-8") as file_:
         return Response(file_.read(), mimetype="text/plain", status=200)
 
 
@@ -222,6 +235,14 @@ def animeapi_dump():
     return redirect_to_github("animeapi")
 
 
+@app.route("/animeapi.tsv", methods=["GET"])
+@app.route("/animeApi.tsv", methods=["GET"])
+@app.route("/aa.tsv", methods=["GET"])
+def animeapi_tsv():
+    """Redirect to the master TSV file on GitHub."""
+    return redirect("https://github.com/nattadasu/animeApi/blob/v3/api/animeapi.tsv")
+
+
 @app.route("/<platform>", methods=["GET"])
 @app.route("/<platform>%28%29", methods=["GET"])
 def platform_array(platform: str = "animeapi"):
@@ -233,12 +254,6 @@ def platform_array(platform: str = "animeapi"):
     :return: Redirect response or error
     :rtype: Response
     """
-    route = request.path
-
-    # Handle TSV endpoints (not deprecated)
-    if route in ["/animeapi.tsv", "/aa.tsv"]:
-        return serve_tsv_response()
-
     # Check if this is a platform-specific request (deprecated)
     raw_platform = unquote(platform)
     raw_platform = raw_platform.removesuffix(".json")
@@ -271,21 +286,6 @@ def platform_array(platform: str = "animeapi"):
         400,
         f"Platform {platform} not found, please check if it is a valid platform",
     )
-
-
-def serve_tsv_response() -> Response:
-    """
-    Serve TSV response
-
-    :return: Response
-    :rtype: Response
-    """
-    with open("database/animeapi.tsv", "r", encoding="utf-8") as file_:
-        response = Response(
-            file_.read(), mimetype="text/tab-separated-values", status=200
-        )
-        response.headers["Content-Disposition"] = 'inline; filename="animeapi.tsv"'
-        return response
 
 
 def redirect_to_github(goto: str) -> wzResponse:
@@ -363,7 +363,6 @@ def redirect_route():
     """
     args = request.args
     platform, platform_id, target, israw = extract_params(args)
-    israw = bool(israw)
 
     if not platform:
         return error_response(
@@ -379,16 +378,6 @@ def redirect_route():
             "Platform ID not found, please specify platform ID by adding `platform_id` parameter",
         )
 
-    platform = resolve_platform(platform)
-    target = resolve_platform(target)
-
-    if not platform:
-        return error_response(
-            "Invalid platform",
-            400,
-            f"Platform not found, please check if `{platform}` is a valid platform",
-        )
-
     if platform in ["kurozora", "myanili"]:
         return error_response(
             "Invalid platform source",
@@ -396,21 +385,26 @@ def redirect_route():
             f"Platform `{platform}` is not supported as redirect source (one-way)",
         )
 
-    if target and not is_valid_target(target):
+    if not is_valid_target(target):
         return error_response("Invalid target", 400, f"Target {target} not found")
-
-    if not target:
-        uri = build_uri(platform, platform_id)
-        return generate_response(uri, israw)
 
     if platform == "trakt":
         response = handle_trakt_case(str(platform_id))
         if response:
             return response
-    if platform == "themoviedb" and ("movie" not in str(platform_id)):
+    if platform == "themoviedb" and "/" not in str(platform_id):
+        # Bare TMDB IDs are treated as movie IDs; preserve explicit tv/movie paths.
         platform_id = f"movie/{platform_id}"
 
-    maps = platform_id_content(platform=platform, platform_id=platform_id)
+    try:
+        maps = platform_id_content(platform=platform, platform_id=platform_id)
+    except KeyError:
+        return error_response(
+            "Not found",
+            404,
+            f"Platform {platform} with ID {platform_id} not found",
+        )
+
     uri = build_target_uri(target, maps, platform, str(platform_id))
     if isinstance(uri, Response):
         return uri
@@ -431,21 +425,11 @@ def extract_params(args: dict[str, Any]) -> tuple[str, int | str, str, bool]:
     """
     platform = alias_get(args, ["platform", "from", "f"]).lower()
     platform = resolve_platform(platform)
-    platform_id = alias_get(args, ["mediaid", "id", "i"])
+    platform_id = alias_get(args, ["platform_id", "mediaid", "id", "i"])
     platform_id = platform_id if platform_id else 0
     target = alias_get(args, ["target", "to", "t"]).lower()
     target = resolve_platform(target) if target else platform
-    try:
-        try:
-            try:
-                israw = args["israw"]
-            except KeyError:
-                israw = args["raw"]
-        except KeyError:
-            israw = args["r"]
-        israw = True
-    except KeyError:
-        israw = False
+    israw = any(alias in args for alias in ("israw", "raw", "r"))
     return platform, platform_id, target, israw
 
 
@@ -492,20 +476,6 @@ route_path = {
     "thetvdb": "https://www.thetvdb.com/",
     "trakt": "https://trakt.tv/",
 }
-
-
-def build_uri(platform: str, platform_id: int | str) -> str:
-    """
-    Build URI
-
-    :param platform: Platform
-    :type platform: str
-    :param platform_id: Platform ID
-    :type platform_id: Union[int, str]
-    :return: URI
-    :rtype: str
-    """
-    return route_path.get(platform, "") + str(platform_id)
 
 
 def generate_response(uri: str, israw: bool) -> Response | wzResponse:
