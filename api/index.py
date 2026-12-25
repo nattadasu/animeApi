@@ -53,11 +53,21 @@ with open(_API_DIR / "status.json", "r", encoding="utf-8") as _status_file:
     API_UPDATED = str(_status_data["updated"]["timestamp"])
 
 
-# Load server updated timestamp (for Vercel compatibility)
+# Load server updated timestamp (for Vercel compatibility).
+# Computed lazily on first request instead of at import time: spawning a git
+# subprocess inside the Worker sandbox at startup would blow the Python Worker
+# startup CPU limit (observed 1034 ms vs 1000 ms limit).
+_api_server_updated: str | None = None
+
+
 def _get_server_updated() -> str:
+    global _api_server_updated
+    if _api_server_updated is not None:
+        return _api_server_updated
     try:
         with open(_API_DIR / ".server_updated", "r", encoding="utf-8") as _server_file:
-            return _server_file.read().strip()
+            _api_server_updated = _server_file.read().strip()
+            return _api_server_updated
     except FileNotFoundError:
         pass
     # Fallback to git if .server_updated doesn't exist (local development).
@@ -75,11 +85,10 @@ def _get_server_updated() -> str:
         )
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
         # If git is not available or fails, use current timestamp
-        return str(int(time()))
-    return result.stdout.strip()
-
-
-API_SERVER_UPDATED = _get_server_updated()
+        _api_server_updated = str(int(time()))
+    else:
+        _api_server_updated = result.stdout.strip()
+    return _api_server_updated
 
 
 class CorruptedResp(TypedDict):
@@ -139,7 +148,7 @@ def after_request(response: Response) -> Response:
         {
             "X-ANIMEAPI-VERSION": API_VERSION,
             "X-ANIMEAPI-UPDATED": API_UPDATED,
-            "X-ANIMEAPI-SERVER-UPDATED": API_SERVER_UPDATED,
+            "X-ANIMEAPI-SERVER-UPDATED": _get_server_updated(),
             "Access-Control-Allow-Origin": "*",
         }
     )
