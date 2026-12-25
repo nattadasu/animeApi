@@ -357,8 +357,10 @@ When asked whether local development should use the remote database, choose
 
 For automatic synchronization from GitHub Actions, add repository secrets:
 
-* `CLOUDFLARE_API_TOKEN` — a token permitted to edit D1 databases
+* `CLOUDFLARE_API_TOKEN` — a token permitted to edit D1 databases and purge the
+  zone cache (used after a successful D1 sync)
 * `CLOUDFLARE_ACCOUNT_ID`
+* `CLOUDFLARE_ZONE_ID` — the zone ID targeted by the post-sync cache purge
 
 #### 2. Seed and test the local D1 database
 
