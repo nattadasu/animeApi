@@ -39,10 +39,6 @@ wheels = [
 name = "animeapi"
 version = "0.1.0"
 source = { virtual = "." }
-dependencies = [
-    { name = "asgiref" },
-    { name = "flask" },
-]
 
 [package.optional-dependencies]
 generator = [
@@ -60,6 +56,9 @@ generator = [
     { name = "thefuzz" },
     { name = "zstandard" },
 ]
+server = [
+    { name = "flask" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -69,12 +68,11 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alive-progress", marker = "extra == 'generator'", specifier = ">=3.1.5" },
-    { name = "asgiref", specifier = ">=3.8.1" },
     { name = "beautifulsoup4", marker = "extra == 'generator'", specifier = ">=4.12.3" },
     { name = "certifi", marker = "extra == 'generator'", specifier = ">=2026.10.19" },
     { name = "cloudscraper", marker = "extra == 'generator'", specifier = ">=1.2.71" },
     { name = "fake-useragent", marker = "extra == 'generator'", specifier = ">=1.5.1" },
-    { name = "flask", specifier = ">=3.0.3" },
+    { name = "flask", marker = "extra == 'server'", specifier = ">=3.0.3" },
     { name = "jsonschema", marker = "extra == 'generator'", specifier = ">=4.22.0" },
     { name = "pandas", marker = "extra == 'generator'", specifier = ">=2.2.2" },
     { name = "python-dotenv", marker = "extra == 'generator'", specifier = ">=1.0.1" },
@@ -84,19 +82,10 @@ requires-dist = [
     { name = "thefuzz", marker = "extra == 'generator'", specifier = ">=0.22.1" },
     { name = "zstandard", marker = "extra == 'generator'", specifier = ">=0.22.0" },
 ]
-provides-extras = ["generator"]
+provides-extras = ["server", "generator"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "workers-py", specifier = ">=1.0.0" }]
-
-[[package]]
-name = "asgiref"
-version = "3.14.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e0/6c/cb87463087e9cc840499d7ade44a0be35970ee6af4f2ec28d4237d5174e3/asgiref-3.14.0.tar.gz", hash = "sha256:3304fce373d20fcfe5aa986f489e93981e8ef83a002c6fa2525d7a549048f928", size = 57231, upload-time = "2026-12-15T08:16:14.968Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/22/62/76b8e809b368d014dc5bca2da3ff766ffeb23b583eab3de8a34f40fcedb1/asgiref-3.14.0-py3-none-any.whl", hash = "sha256:45b323f140cf35211151344b25541a7221a54ac103353dff0eb9ef3a70817bf9", size = 28769, upload-time = "2026-12-15T08:16:13.923Z" },
-]
 
 [[package]]
 name = "attrs"

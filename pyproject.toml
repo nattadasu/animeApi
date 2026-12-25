@@ -4,12 +4,12 @@ version = "0.1.0"
 description = "Anime relation mapping API"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = [
-    "asgiref>=3.8.1",
-    "flask>=3.0.3",
-]
+dependencies = []
 
 [project.optional-dependencies]
+server = [
+    "flask>=3.0.3",
+]
 generator = [
     "alive-progress>=3.1.5",
     "beautifulsoup4>=4.12.3",

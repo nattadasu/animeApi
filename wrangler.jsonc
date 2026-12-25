@@ -2,8 +2,14 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "animeapi",
   "main": "api/worker.py",
-  "compatibility_date": "2025-03-01",
+  "compatibility_date": "2026-12-25",
   "compatibility_flags": ["python_workers"],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
   "assets": {
     "directory": "./public"
   },

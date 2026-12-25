@@ -328,10 +328,10 @@ deployment, so data updates take effect after the corresponding redeploy.
 <details>
 <summary><strong>Cloudflare Worker + D1</strong> — indexed lookup deployment</summary>
 
-The Worker entry point is `api/worker.py`. It reuses the Flask app, serves the
-favicon from the `./public` static-assets directory, and resolves supported
-lookups through the `ANIMEAPI_DB` D1 binding instead of parsing the TSV in each
-isolate.
+The Worker entry point is `api/worker.py`. It routes requests directly through
+the `ANIMEAPI_DB` D1 binding without Flask/WSGI (minimizing bundle size and
+startup CPU), serves the favicon from the `./public` static-assets directory,
+and mirrors the HTTP contract of `api/index.py` (used for Vercel and local dev).
 
 #### Prerequisites
 
@@ -434,7 +434,7 @@ remote migrations and seed have both been applied.
 <summary><strong>Local Flask server</strong> — development and smoke tests</summary>
 
 ```sh
-uv sync --extra generator
+uv sync --extra generator --extra server
 uv run python -m api
 curl http://127.0.0.1:3000/status
 curl http://127.0.0.1:3000/myanimelist/1
