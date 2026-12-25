@@ -42,6 +42,8 @@ jobs:
         run: uv sync --frozen --extra generator
 
       - name: Fetch future seasonal data
+        env:
+          ANNICT_TOKEN: ${{ secrets.ANNICT_TOKEN }}
         run: uv run python3 scripts/fetch_future_seasons.py
 
       - name: Commit and push changes

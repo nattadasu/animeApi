@@ -2021,6 +2021,7 @@ def fetch_annict_upcoming() -> list[dict[str, Any]]:
 
     annict_data: list[dict[str, Any]] = []
     after = None
+    retries = 0
     while True:
         variables = {"seasons": seasons_to_query, "first": 50, "after": after}
         try:
@@ -2031,6 +2032,7 @@ def fetch_annict_upcoming() -> list[dict[str, Any]]:
                 timeout=15,
             )
             if resp.status_code == 200:
+                retries = 0
                 data = resp.json().get("data", {}).get("searchWorks", {})
                 nodes = data.get("nodes", [])
                 if not nodes:
@@ -2045,9 +2047,25 @@ def fetch_annict_upcoming() -> list[dict[str, Any]]:
                 page_info = data.get("pageInfo", {})
                 if not page_info.get("hasNextPage"):
                     break
-                after = page_info.get("endCursor")
+                next_after = page_info.get("endCursor")
+                if not next_after or next_after == after:
+                    pprint.print(
+                        Platform.ANNICT,
+                        Status.WARN,
+                        "  Annict pagination made no progress, stopping crawl.",
+                    )
+                    break
+                after = next_after
                 time.sleep(1)
             elif resp.status_code == 429:
+                retries += 1
+                if retries > 5:
+                    pprint.print(
+                        Platform.ANNICT,
+                        Status.FAIL,
+                        "  Annict rate limit persists after 5 retries, giving up.",
+                    )
+                    break
                 pprint.print(
                     Platform.ANNICT,
                     Status.WARN,
@@ -2062,7 +2080,11 @@ def fetch_annict_upcoming() -> list[dict[str, Any]]:
                 )
                 break
         except Exception as e:  # noqa: BLE001
+            retries += 1
             pprint.print(Platform.ANNICT, Status.FAIL, f"  Error querying Annict: {e}")
+            if retries > 5:
+                break
+            time.sleep(5)
     return annict_data
 
 

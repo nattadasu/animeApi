@@ -112,11 +112,6 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen --extra generator
 
-      - name: Load secrets to environment
-        uses: oNaiPs/secrets-to-env-action@v1
-        with:
-          secrets: ${{ toJSON(secrets) }}
-
       - name: Snapshot data before generation
         id: snapshot
         run: |
@@ -138,6 +133,9 @@ jobs:
           echo "tsv_changed_on_push=$tsv_changed_on_push" >> "$GITHUB_OUTPUT"
 
       - name: Generate database
+        env:
+          KAIZE_EMAIL: ${{ secrets.KAIZE_EMAIL }}
+          KAIZE_PASSWORD: ${{ secrets.KAIZE_PASSWORD }}
         run: uv run python3 generator
 
       - name: Generate step summary
