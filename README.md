@@ -640,7 +640,7 @@ Updated on 12/24/2026 12:10:54 UTC
 ### Get all items in Array (Master Array)
 
 HTTP Status Code: `302` (redirect to GitHub raw file URL)\
-MIME Type: `application/json`
+MIME Type: `text/plain`
 
 ```http
 GET /animeApi.json
@@ -654,10 +654,8 @@ GET /aa.json
 
 ### View all items as TSV (Tab Separated Values) file
 
-> [!TIP]
->
-> This endpoint redirects to the master TSV file in the GitHub repository. Use the
-> **Raw** button on GitHub to download or import the TSV into a spreadsheet.
+HTTP Status Code: `302` (redirect to GitHub raw file URL)\
+MIME Type: `text/plain`
 
 ```http
 GET /animeApi.tsv

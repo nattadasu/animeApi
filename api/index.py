@@ -240,7 +240,9 @@ def animeapi_dump():
 @app.route("/aa.tsv", methods=["GET"])
 def animeapi_tsv():
     """Redirect to the master TSV file on GitHub."""
-    return redirect("https://github.com/nattadasu/animeApi/blob/v3/api/animeapi.tsv")
+    return redirect(
+        "https://raw.githubusercontent.com/nattadasu/animeApi/v3/api/animeapi.tsv"
+    )
 
 
 @app.route("/<platform>", methods=["GET"])
