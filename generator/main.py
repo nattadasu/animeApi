@@ -6,6 +6,7 @@ from time import time
 from typing import Any
 
 from alive_progress import alive_bar  # type: ignore
+
 from combiner import (
     combine_anitrakt,
     combine_arm,

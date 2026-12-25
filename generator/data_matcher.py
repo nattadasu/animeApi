@@ -13,11 +13,12 @@ from multiprocessing import Pool, cpu_count
 from typing import Any
 
 from alive_progress import alive_bar  # type: ignore
-from const import pprint
-from prettyprint import Platform, Status
 from slugify import slugify
 from text_unidecode import unidecode
 from thefuzz import fuzz  # type: ignore
+
+from const import pprint
+from prettyprint import Platform, Status
 
 # Constants for fuzzy matching logic
 # When ID count is this many times higher, prefer it even if score is lower

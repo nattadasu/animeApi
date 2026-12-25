@@ -54,8 +54,8 @@ _composite_indices: dict[str, dict[tuple[Any, ...], int]] = {
     "themoviedb": {},
     "thetvdb": {},
 }
-_worker_lookup: ContextVar[tuple[str, str, dict[str, Any] | None] | None] = (
-    ContextVar("animeapi_worker_lookup", default=None)
+_worker_lookup: ContextVar[tuple[str, str, dict[str, Any] | None] | None] = ContextVar(
+    "animeapi_worker_lookup", default=None
 )
 
 

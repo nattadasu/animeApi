@@ -11,6 +11,7 @@ from typing import Any
 import pandas as pd
 import requests
 from alive_progress import alive_bar  # type: ignore
+
 from const import pprint
 from prettyprint import Platform, Status
 

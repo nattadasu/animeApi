@@ -7,9 +7,10 @@ from typing import Any
 
 import requests
 from alive_progress import alive_bar  # type: ignore
+from requests import HTTPError, RequestException, Response
+
 from const import FORCE_FETCH_HIKKA, GITHUB_DISPATCH, NO_FETCH
 from prettyprint import Platform, PrettyPrint, Status
-from requests import HTTPError, RequestException, Response
 
 pprint = PrettyPrint()
 

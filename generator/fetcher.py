@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from alive_progress import alive_bar  # type: ignore
+
 from aod_entry import AodEntry
 from const import pprint
 from downloader import Downloader

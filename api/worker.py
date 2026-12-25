@@ -57,9 +57,7 @@ def _lookup_request(url: str) -> tuple[str, str] | None:
     if path in {"/rd", "/redirect"}:
         params = parse_qs(parsed.query, keep_blank_values=True)
         platform = _first_param(params, ("platform", "from", "f")).lower()
-        platform_id = _first_param(
-            params, ("platform_id", "mediaid", "id", "i")
-        )
+        platform_id = _first_param(params, ("platform_id", "mediaid", "id", "i"))
         if not platform or not platform_id:
             return None
         platform = resolve_platform(platform)
@@ -70,7 +68,9 @@ def _lookup_request(url: str) -> tuple[str, str] | None:
     if path.count("/") >= 2:
         raw_platform, platform_id = path.lstrip("/").split("/", 1)
         if raw_platform and platform_id:
-            return resolve_platform(raw_platform.lower()), clean_platform_id(platform_id)
+            return resolve_platform(raw_platform.lower()), clean_platform_id(
+                platform_id
+            )
     return None
 
 
@@ -115,9 +115,7 @@ def _query_for_lookup(
         except ValueError:
             column = "trakt_slug"
             media_id = media_id_or_slug
-        sql = (
-            f"SELECT payload FROM anime_data WHERE trakt_type = ? AND {column} = ?"
-        )
+        sql = f"SELECT payload FROM anime_data WHERE trakt_type = ? AND {column} = ?"
         params: tuple[Any, ...] = (media_type, media_id)
         if season is not None:
             sql += " AND trakt_season = ?"

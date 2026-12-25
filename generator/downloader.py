@@ -7,9 +7,10 @@ from typing import Any, Literal
 import cloudscraper  # type: ignore
 import zstandard as zstd
 from alive_progress import alive_bar
+from requests import Response
+
 from const import NO_FETCH
 from prettyprint import Platform, PrettyPrint, Status
-from requests import Response
 
 pprint = PrettyPrint()
 
