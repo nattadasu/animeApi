@@ -45,8 +45,16 @@ PLATFORM_SYNONYMS = {
     "silveryasha": ["sy", "dbti", "db.silveryasha.id", "db.silveryasha.web.id"],
     "simkl": ["sm", "smk", "simkl.com", "animecountdown", "animecountdown.com"],
     "themoviedb": ["tm", "tmdb", "tmdb.org", "themoviedb.org"],
-    "thetvdb": ["tv", "tvdb", "thetvdb.com", "thetvdb", "tvtime", "tt", "tvtime.com"],
+    "thetvdb": ["tv", "tvdb", "thetvdb.com", "tvtime", "tt", "tvtime.com"],
     "trakt": ["tr", "trk", "trakt.tv"],
+}
+
+
+# Includes both proper names and aliases; built once, not per request.
+_PLATFORM_LOOKUP = {
+    alias: key
+    for key, aliases in PLATFORM_SYNONYMS.items()
+    for alias in (key, *aliases)
 }
 
 
@@ -60,13 +68,7 @@ def resolve_platform(platform: str) -> str:
     :rtype: str
     """
     platform = platform.lower()
-    # Create a lookup dictionary including both proper names and aliases
-    lookup = {
-        alias: key
-        for key, aliases in PLATFORM_SYNONYMS.items()
-        for alias in [key] + aliases
-    }
-    return lookup.get(platform, platform)
+    return _PLATFORM_LOOKUP.get(platform, platform)
 
 
 def is_valid_target(target: str) -> bool:
@@ -78,9 +80,7 @@ def is_valid_target(target: str) -> bool:
     :return: True if valid, False otherwise
     :rtype: bool
     """
-    target = resolve_platform(target)
-    valid_targets = PLATFORM_SYNONYMS.keys()
-    return target in valid_targets
+    return resolve_platform(target) in PLATFORM_SYNONYMS
 
 
 def alias_get(data: dict[str, Any], known_aliases: list[str]) -> str:

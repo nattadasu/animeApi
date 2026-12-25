@@ -53,8 +53,7 @@ def export_tsv(
         raise ValueError("batch_size must be greater than zero")
     if not 1024 <= max_statement_bytes <= _MAX_D1_STATEMENT_BYTES:
         raise ValueError(
-            "max_statement_bytes must be between 1024 and "
-            f"{_MAX_D1_STATEMENT_BYTES}"
+            f"max_statement_bytes must be between 1024 and {_MAX_D1_STATEMENT_BYTES}"
         )
 
     source_sha256 = sha256_file(source)
@@ -76,8 +75,7 @@ def export_tsv(
         with output.open("w", encoding="utf-8", newline="\n") as sql_file:
             sql_file.write("DROP TABLE IF EXISTS anime_data_import;\n")
             sql_file.write(
-                "CREATE TABLE anime_data_import AS "
-                "SELECT * FROM anime_data WHERE 0;\n"
+                "CREATE TABLE anime_data_import AS SELECT * FROM anime_data WHERE 0;\n"
             )
 
             for row_index, raw_row in enumerate(reader):
@@ -86,20 +84,15 @@ def export_tsv(
                     for column in columns
                 }
                 entry = row_to_entry(row).to_dict()
-                payload = json.dumps(
-                    entry, ensure_ascii=False, separators=(",", ":")
-                )
+                payload = json.dumps(entry, ensure_ascii=False, separators=(",", ":"))
                 values = [row_index, payload, *(row[column] for column in columns)]
-                row_sql = (
-                    "(" + ",".join(_sql_literal(value) for value in values) + ")"
-                )
+                row_sql = "(" + ",".join(_sql_literal(value) for value in values) + ")"
                 row_bytes = len(row_sql.encode("utf-8"))
                 separator_bytes = len(",\n") if batch else 0
 
                 if batch and (
                     len(batch) >= batch_size
-                    or batch_bytes + separator_bytes + row_bytes
-                    > max_statement_bytes
+                    or batch_bytes + separator_bytes + row_bytes > max_statement_bytes
                 ):
                     _write_batch(sql_file, insert_prefix, batch)
                     batch.clear()
@@ -120,9 +113,7 @@ def export_tsv(
                 _write_batch(sql_file, insert_prefix, batch)
 
             sql_file.write("DELETE FROM anime_data;\n")
-            sql_file.write(
-                "INSERT INTO anime_data SELECT * FROM anime_data_import;\n"
-            )
+            sql_file.write("INSERT INTO anime_data SELECT * FROM anime_data_import;\n")
             sql_file.write("DROP TABLE anime_data_import;\n")
             sql_file.write(
                 "INSERT INTO anime_data_sync_state "
@@ -163,8 +154,7 @@ def main() -> None:
         parser.error("--batch-size must be greater than zero")
     if not 1024 <= args.max_statement_bytes <= _MAX_D1_STATEMENT_BYTES:
         parser.error(
-            f"--max-statement-bytes must be between 1024 and "
-            f"{_MAX_D1_STATEMENT_BYTES}"
+            f"--max-statement-bytes must be between 1024 and {_MAX_D1_STATEMENT_BYTES}"
         )
 
     row_count, source_sha256 = export_tsv(

@@ -54,6 +54,12 @@ _composite_indices: dict[str, dict[tuple[Any, ...], int]] = {
     "themoviedb": {},
     "thetvdb": {},
 }
+# (index name, ID column, type column or None for TheTVDB's untyped keys)
+_COMPOSITE_SPECS = (
+    ("trakt", "trakt", "trakt_type"),
+    ("themoviedb", "themoviedb", "themoviedb_type"),
+    ("thetvdb", "thetvdb", None),
+)
 _worker_lookup: ContextVar[tuple[str, str, dict[str, Any] | None] | None] = ContextVar(
     "animeapi_worker_lookup", default=None
 )
@@ -120,29 +126,17 @@ def _index_composite_rows(rows: Any) -> None:
         rows.itertuples(index=False, name=None) if hasattr(rows, "itertuples") else rows
     )
     for idx, row in enumerate(source_rows):
-        trakt_id = _value(row, "trakt")
-        trakt_type = _value(row, "trakt_type")
         season = _value(row, "trakt_season")
-        if trakt_id is not None and trakt_type is not None:
-            trakt_index = _composite_indices["trakt"]
-            trakt_index.setdefault((trakt_type, trakt_id, None), idx)
+        for index_name, id_column, type_column in _COMPOSITE_SPECS:
+            id_value = _value(row, id_column)
+            type_value = _value(row, type_column) if type_column else None
+            if id_value is None or (type_column and type_value is None):
+                continue
+            prefix = (type_value, id_value) if type_column else (id_value,)
+            index = _composite_indices[index_name]
+            index.setdefault(prefix + (None,), idx)
             if season is not None:
-                trakt_index.setdefault((trakt_type, trakt_id, season), idx)
-
-        tmdb_id = _value(row, "themoviedb")
-        tmdb_type = _value(row, "themoviedb_type")
-        if tmdb_id is not None and tmdb_type is not None:
-            tmdb_index = _composite_indices["themoviedb"]
-            tmdb_index.setdefault((tmdb_type, tmdb_id, None), idx)
-            if season is not None:
-                tmdb_index.setdefault((tmdb_type, tmdb_id, season), idx)
-
-        tvdb_id = _value(row, "thetvdb")
-        if tvdb_id is not None:
-            tvdb_index = _composite_indices["thetvdb"]
-            tvdb_index.setdefault((tvdb_id, None), idx)
-            if season is not None:
-                tvdb_index.setdefault((tvdb_id, season), idx)
+                index.setdefault(prefix + (season,), idx)
 
 
 @lru_cache(maxsize=1)

@@ -83,6 +83,16 @@ def _season(parts: list[str]) -> int | None:
     return None
 
 
+def _with_season(
+    sql: str, params: tuple[Any, ...], season: int | None
+) -> tuple[str, tuple[Any, ...]]:
+    """Append the optional season filter and the shared ordering/limit."""
+    if season is not None:
+        sql += " AND trakt_season = ?"
+        params += (season,)
+    return f"{sql} ORDER BY row_index ASC LIMIT 1", params
+
+
 def _query_for_lookup(
     platform: str, platform_id: str
 ) -> tuple[str, tuple[Any, ...]] | None:
@@ -117,10 +127,7 @@ def _query_for_lookup(
             media_id = media_id_or_slug
         sql = f"SELECT payload FROM anime_data WHERE trakt_type = ? AND {column} = ?"
         params: tuple[Any, ...] = (media_type, media_id)
-        if season is not None:
-            sql += " AND trakt_season = ?"
-            params += (season,)
-        return f"{sql} ORDER BY row_index ASC LIMIT 1", params
+        return _with_season(sql, params, season)
 
     if platform == "themoviedb" and len(parts) >= 2:
         try:
@@ -129,10 +136,7 @@ def _query_for_lookup(
             return None
         sql = "SELECT payload FROM anime_data WHERE themoviedb_type = ? AND themoviedb = ?"
         params = (parts[0], media_id)
-        if season is not None:
-            sql += " AND trakt_season = ?"
-            params += (season,)
-        return f"{sql} ORDER BY row_index ASC LIMIT 1", params
+        return _with_season(sql, params, season)
 
     if platform == "thetvdb" and len(parts) >= 2 and parts[0] == "series":
         try:
@@ -141,10 +145,7 @@ def _query_for_lookup(
             return None
         sql = "SELECT payload FROM anime_data WHERE thetvdb = ?"
         params = (series_id,)
-        if season is not None:
-            sql += " AND trakt_season = ?"
-            params += (season,)
-        return f"{sql} ORDER BY row_index ASC LIMIT 1", params
+        return _with_season(sql, params, season)
 
     return None
 
@@ -160,25 +161,21 @@ class Default(WorkerEntrypoint):
 
         platform, platform_id = lookup
         query = _query_for_lookup(platform, platform_id)
-        if query is None:
-            # Mark unsupported lookups as misses so Flask does not parse the full TSV.
-            token = set_worker_lookup(platform, platform_id, None)
+        # Unsupported lookups stay None: marked as misses below so Flask does
+        # not fall back to parsing the full TSV.
+        entry = None
+        if query is not None:
+            sql, params = query
             try:
-                return await wsgi.fetch(app, request, self.env)
-            finally:
-                reset_worker_lookup(token)
-
-        sql, params = query
-        try:
-            payload = await (
-                self.env.ANIMEAPI_DB.prepare(sql).bind(*params).first("payload")
-            )
-            entry = json.loads(str(payload)) if payload is not None else None
-        except Exception:  # noqa: BLE001 - D1 failures cross the JS/Python boundary.
-            return Response.json(
-                {"error": "Anime data store unavailable", "code": 503},
-                status=503,
-            )
+                payload = await (
+                    self.env.ANIMEAPI_DB.prepare(sql).bind(*params).first("payload")
+                )
+                entry = json.loads(str(payload)) if payload is not None else None
+            except Exception:  # noqa: BLE001 - D1 failures cross the JS/Python boundary.
+                return Response.json(
+                    {"error": "Anime data store unavailable", "code": 503},
+                    status=503,
+                )
 
         token = set_worker_lookup(platform, platform_id, entry)
         try:

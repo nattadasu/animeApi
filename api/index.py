@@ -59,25 +59,24 @@ def _get_server_updated() -> str:
         with open(_API_DIR / ".server_updated", "r", encoding="utf-8") as _server_file:
             return _server_file.read().strip()
     except FileNotFoundError:
-        # Fallback to git if .server_updated doesn't exist (local development)
-        import subprocess
+        pass
+    # Fallback to git if .server_updated doesn't exist (local development).
+    # Imported lazily: not needed (or available) in the Worker bundle path
+    # above, which always finds the bundled .server_updated file.
+    import subprocess
 
-        try:
-            result = subprocess.run(
-                ["git", "log", "-1", "--format=%ct", "--", "api/"],
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=5,
-            )
-            return result.stdout.strip()
-        except (
-            subprocess.CalledProcessError,
-            subprocess.TimeoutExpired,
-            OSError,
-        ):
-            # If git is not available or fails, use current timestamp
-            return str(int(time()))
+    try:
+        result = subprocess.run(
+            ["git", "log", "-1", "--format=%ct", "--", "api/"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=5,
+        )
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, OSError):
+        # If git is not available or fails, use current timestamp
+        return str(int(time()))
+    return result.stdout.strip()
 
 
 API_SERVER_UPDATED = _get_server_updated()
@@ -248,7 +247,9 @@ def robots():
 @app.route("/aa", methods=["GET"])
 def animeapi_dump():
     """Redirect to AnimeAPI master array JSON file on GitHub"""
-    return redirect_to_github("animeapi")
+    return redirect(
+        "https://raw.githubusercontent.com/nattadasu/animeApi/v3/database/animeapi.json"
+    )
 
 
 @app.route("/animeapi.tsv", methods=["GET"])
@@ -306,21 +307,6 @@ def platform_array(platform: str = "animeapi"):
     )
 
 
-def redirect_to_github(goto: str) -> wzResponse:
-    """
-    Redirect to GitHub
-
-    :param goto: Goto
-    :type goto: str
-    :return: Redirect response
-    :rtype: wzResponse
-    """
-    github_url = (
-        f"https://raw.githubusercontent.com/nattadasu/animeApi/v3/database/{goto}.json"
-    )
-    return redirect(github_url)
-
-
 @app.route("/<platform>/<path:platform_id>", methods=["GET"])
 def platform_lookup(platform: str, platform_id: int | str) -> tuple[Response, int]:
     """
@@ -337,35 +323,20 @@ def platform_lookup(platform: str, platform_id: int | str) -> tuple[Response, in
     platform = resolve_platform(platform=platform)
 
     # Validate season 0 for shows/series
-    platform_id_str = str(platform_id)
-    if re.search(r"/seasons?/0\b", platform_id_str):
-        return jsonify(
-            {
-                "error": "Invalid season",
-                "code": 400,
-                "message": "Season 0 is not allowed",
-            }
-        ), 400
+    if re.search(r"/seasons?/0\b", str(platform_id)):
+        return error_response("Invalid season", 400, "Season 0 is not allowed")
 
     try:
         data = platform_id_content(platform, platform_id)
         return jsonify(data), 200
     except FileNotFoundError:
-        return jsonify(
-            {
-                "error": "Not found",
-                "code": 404,
-                "message": f"Platform {platform} not found or not supported",
-            }
-        ), 404
+        return error_response(
+            "Not found", 404, f"Platform {platform} not found or not supported"
+        )
     except KeyError:
-        return jsonify(
-            {
-                "error": "Not found",
-                "code": 404,
-                "message": f"Platform {platform} with ID {platform_id} not found",
-            }
-        ), 404
+        return error_response(
+            "Not found", 404, f"Platform {platform} with ID {platform_id} not found"
+        )
 
 
 # redirect route
