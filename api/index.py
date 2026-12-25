@@ -2,6 +2,7 @@
 
 # pylint: disable=import-error
 
+import hashlib
 import json
 import re
 from datetime import UTC
@@ -128,12 +129,27 @@ def before_request():
     g.start = time()
 
 
+# Paths that must always reach the origin: health probes and provider redirects.
+_NO_CACHE_PATHS = frozenset({"/ping", "/heartbeat", "/rd", "/redirect"})
+
+
 @app.after_request
 def after_request(response: Response) -> Response:
     """Add custom headers to all responses"""
-    response.headers["X-ANIMEAPI-VERSION"] = API_VERSION
-    response.headers["X-ANIMEAPI-UPDATED"] = API_UPDATED
-    response.headers["X-ANIMEAPI-SERVER-UPDATED"] = API_SERVER_UPDATED
+    response.headers.update(
+        {
+            "X-ANIMEAPI-VERSION": API_VERSION,
+            "X-ANIMEAPI-UPDATED": API_UPDATED,
+            "X-ANIMEAPI-SERVER-UPDATED": API_SERVER_UPDATED,
+            "Access-Control-Allow-Origin": "*",
+        }
+    )
+    if request.path in _NO_CACHE_PATHS or response.status_code >= 400:
+        return response
+    response.headers["Cache-Control"] = "public, max-age=86400, s-maxage=86400"
+    if response.status_code == 200 and not response.direct_passthrough:
+        response.set_etag(hashlib.sha256(response.get_data()).hexdigest())
+        response.make_conditional(request)
     return response
 
 
