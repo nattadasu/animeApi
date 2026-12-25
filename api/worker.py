@@ -11,22 +11,16 @@ try:
 except ImportError:
     from core import ApiResult, finish_lookup, plan_request
 
-_SIMPLE_COLUMNS = frozenset(
+_INT_SIMPLE_COLUMNS = frozenset(
     {
         "anidb",
         "anilist",
         "animenewsnetwork",
-        "animeplanet",
         "anisearch",
         "annict",
-        "hikka",
-        "imdb",
-        "kaize",
         "kitsu",
         "livechart",
         "myanimelist",
-        "nautiljon",
-        "notify",
         "otakotaku",
         "shikimori",
         "shoboi",
@@ -34,14 +28,27 @@ _SIMPLE_COLUMNS = frozenset(
         "simkl",
     }
 )
+_TEXT_SIMPLE_COLUMNS = frozenset(
+    {
+        "animeplanet",
+        "hikka",
+        "imdb",
+        "kaize",
+        "nautiljon",
+        "notify",
+    }
+)
+
+
+def _parse_ascii_int(value: str) -> int | None:
+    if value and value.isascii() and value.isdigit():
+        return int(value)
+    return None
 
 
 def _season(parts: list[str]) -> int | None:
     if len(parts) >= 4 and parts[2] in ("season", "seasons"):
-        try:
-            return int(parts[3])
-        except ValueError:
-            return None
+        return _parse_ascii_int(parts[3])
     return None
 
 
@@ -59,7 +66,17 @@ def _query_for_lookup(
     platform: str, platform_id: str
 ) -> tuple[str, tuple[Any, ...]] | None:
     """Build a parameterized D1 query for a supported platform identifier."""
-    if platform in _SIMPLE_COLUMNS:
+    if platform in _INT_SIMPLE_COLUMNS:
+        parsed_id = _parse_ascii_int(platform_id)
+        if parsed_id is None:
+            return None
+        sql = (
+            f"SELECT payload FROM anime_data WHERE {platform} = ? "
+            "ORDER BY row_index DESC LIMIT 1"
+        )
+        return sql, (parsed_id,)
+
+    if platform in _TEXT_SIMPLE_COLUMNS:
         sql = (
             f"SELECT payload FROM anime_data WHERE {platform} = ? "
             "ORDER BY row_index DESC LIMIT 1"
@@ -67,40 +84,48 @@ def _query_for_lookup(
         return sql, (platform_id,)
 
     if platform == "letterboxd":
+        uid = _parse_ascii_int(platform_id)
+        if uid is not None:
+            sql = (
+                "SELECT payload FROM anime_data "
+                "WHERE letterboxd_slug = ? OR letterboxd_lid = ? OR letterboxd_uid = ? "
+                "ORDER BY CASE WHEN letterboxd_slug = ? THEN 0 "
+                "WHEN letterboxd_lid = ? THEN 1 ELSE 2 END, row_index DESC LIMIT 1"
+            )
+            return sql, (platform_id, platform_id, uid, platform_id, platform_id)
         sql = (
             "SELECT payload FROM anime_data "
-            "WHERE letterboxd_slug = ? OR letterboxd_lid = ? OR letterboxd_uid = ? "
-            "ORDER BY CASE WHEN letterboxd_slug = ? THEN 0 "
-            "WHEN letterboxd_lid = ? THEN 1 ELSE 2 END, row_index DESC LIMIT 1"
+            "WHERE letterboxd_slug = ? OR letterboxd_lid = ? "
+            "ORDER BY CASE WHEN letterboxd_slug = ? THEN 0 ELSE 1 END, "
+            "row_index DESC LIMIT 1"
         )
-        return sql, (platform_id, platform_id, platform_id, platform_id, platform_id)
+        return sql, (platform_id, platform_id, platform_id)
 
     parts = platform_id.split("/")
     season = _season(parts)
 
     if platform == "trakt" and len(parts) >= 2:
         media_type, media_id_or_slug = parts[0], parts[1]
-        column = "trakt"
-        try:
-            media_id: int | str = int(media_id_or_slug)
-        except ValueError:
+        parsed_trakt = _parse_ascii_int(media_id_or_slug)
+        if parsed_trakt is not None:
+            column = "trakt"
+            media_id: int | str = parsed_trakt
+        else:
             column = "trakt_slug"
             media_id = media_id_or_slug
         sql = f"SELECT payload FROM anime_data WHERE trakt_type = ? AND {column} = ?"
         return _with_season(sql, (media_type, media_id), season)
 
     if platform == "themoviedb" and len(parts) >= 2:
-        try:
-            media_id = int(parts[1])
-        except ValueError:
+        media_id_int = _parse_ascii_int(parts[1])
+        if media_id_int is None:
             return None
         sql = "SELECT payload FROM anime_data WHERE themoviedb_type = ? AND themoviedb = ?"
-        return _with_season(sql, (parts[0], media_id), season)
+        return _with_season(sql, (parts[0], media_id_int), season)
 
     if platform == "thetvdb" and len(parts) >= 2 and parts[0] == "series":
-        try:
-            series_id = int(parts[1])
-        except ValueError:
+        series_id = _parse_ascii_int(parts[1])
+        if series_id is None:
             return None
         sql = "SELECT payload FROM anime_data WHERE thetvdb = ?"
         return _with_season(sql, (series_id,), season)
@@ -118,7 +143,18 @@ async def _fetch_payload(
     sql, params = query
     try:
         payload = await db.prepare(sql).bind(*params).first("payload")
-    except Exception:  # noqa: BLE001 - D1 failures cross the JS/Python boundary.
+    except Exception as exc:  # noqa: BLE001 - D1 failures cross the JS/Python boundary.
+        import json
+
+        print(
+            json.dumps(
+                {
+                    "event": "d1_query_error",
+                    "platform": platform,
+                    "error_type": type(exc).__name__,
+                }
+            )
+        )
         return None, False
     return (str(payload) if payload is not None else None), True
 
@@ -126,7 +162,7 @@ async def _fetch_payload(
 class Default(WorkerEntrypoint):
     """Cloudflare Worker entrypoint."""
 
-    async def on_fetch(self, request):
+    async def fetch(self, request):
         """Delegate routing/response logic to api.core and resolve lookups via D1."""
         req_start = time()
         parsed = urlsplit(str(request.url))

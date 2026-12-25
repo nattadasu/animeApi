@@ -18,7 +18,7 @@ NO_CACHE_PATHS = frozenset({"/ping", "/heartbeat", "/rd", "/redirect"})
 ROUTE_PATHS = {
     "anidb": "https://anidb.net/anime/",
     "anilist": "https://anilist.co/anime/",
-    "animenewsnetwork": "https://animenewsnetwork/encyclopedia/anime?id=",
+    "animenewsnetwork": "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=",
     "animeplanet": "https://www.anime-planet.com/anime/",
     "anisearch": "https://www.anisearch.com/anime/",
     "annict": "https://annict.com/works/",
@@ -142,17 +142,16 @@ def alias_get(data: dict[str, Any], known_aliases: list[str]) -> str:
 
 def clean_platform_id(platform_id: str) -> str:
     """
-    Clean platform ID by removing common extensions
+    Clean platform ID by removing trailing common extensions
 
     :param platform_id: Platform ID
     :type platform_id: str
     :return: Cleaned platform ID
     :rtype: str
     """
-    extensions_to_remove = [".json", ".html"]
     platform_id = str(platform_id)
-    for extension in extensions_to_remove:
-        platform_id = platform_id.replace(extension, "")
+    for extension in (".json", ".html"):
+        platform_id = platform_id.removesuffix(extension)
     return unquote(platform_id)
 
 
@@ -213,7 +212,7 @@ def extract_redirect_params(args: dict[str, Any]) -> tuple[str, int | str, str, 
 def invalid_trakt_redirect_id(platform_id: str) -> str | None:
     """Return the offending Trakt prefix if its ID segment is non-numeric."""
     trakt_arr = platform_id.split("/")
-    if len(trakt_arr) > 1 and not trakt_arr[1].isdigit():
+    if len(trakt_arr) > 1 and not (trakt_arr[1].isascii() and trakt_arr[1].isdigit()):
         return "/".join(trakt_arr[:2])
     return None
 

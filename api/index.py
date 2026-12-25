@@ -14,6 +14,7 @@ from flask import (
     request,
     send_from_directory,  # type: ignore
 )
+from werkzeug.exceptions import HTTPException
 
 try:
     from .core import (
@@ -25,7 +26,7 @@ try:
         set_server_updated_fallback,
     )
     from .data_loader import get_worker_lookup, lookup_by_platform_id
-    from .utils import clean_platform_id
+    from .utils import clean_platform_id, is_valid_target
 except ImportError:
     from core import (
         ApiResult,
@@ -36,7 +37,7 @@ except ImportError:
         set_server_updated_fallback,
     )
     from data_loader import get_worker_lookup, lookup_by_platform_id
-    from utils import clean_platform_id
+    from utils import clean_platform_id, is_valid_target
 
 _API_DIR = Path(__file__).resolve().parent
 
@@ -71,6 +72,8 @@ def __getattr__(name: str) -> Any:
 
 def platform_id_content(platform: str, platform_id: int | str) -> dict[str, Any]:
     """Get content of platform ID using TSV data (or per-request Worker lookup context)."""
+    if not is_valid_target(platform):
+        raise FileNotFoundError(f"Platform {platform} not found or not supported")
     platform_id = clean_platform_id(str(platform_id))
 
     worker_lookup, worker_entry = get_worker_lookup(platform, platform_id)
@@ -133,6 +136,7 @@ def dispatch(raw_path: str) -> Response:
         query,
         if_none_match=request.headers.get("If-None-Match"),
         req_start=req_start,
+        decode_path=False,
     )
     if isinstance(outcome, ApiResult):
         return _to_flask_response(outcome)
@@ -161,14 +165,18 @@ def dispatch(raw_path: str) -> Response:
 
 @app.errorhandler(Exception)
 def handle_error(err: Exception):
-    """Fallback JSON error handler."""
-    err_split = str(err).split(":")
-    get_code = err_split[0].split(" ")
-    try:
-        code = int(get_code[0])
-    except (ValueError, IndexError):
+    """Fallback JSON error handler that never leaks internal 500 exception text."""
+    if isinstance(err, HTTPException):
+        code = err.code or 500
+        message = (
+            (err.description or err.name)
+            if 400 <= code < 500
+            else "Internal server error"
+        )
+    else:
         code = 500
-    response = jsonify({"error": " ".join(err_split[-1:]).strip(), "code": code})
+        message = "Internal server error"
+    response = jsonify({"error": message, "code": code})
     response.status_code = code
     response.headers.update(base_headers())
     return response

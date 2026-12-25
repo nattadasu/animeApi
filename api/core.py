@@ -47,7 +47,12 @@ except ImportError:
 
 _API_DIR = dirname(abspath(__file__))
 _CACHE_CONTROL = "public, max-age=86400, s-maxage=86400"
-_RUNTIME_START = time()
+_MAX_IF_NONE_MATCH_LEN = 4096
+_MAX_IF_NONE_MATCH_TAGS = 32
+_MAX_PLATFORM_ID_LEN = 256
+# Initialized lazily on the first request: Workers freeze the global clock at 0
+# during snapshot/startup (Spectre mitigation).
+_runtime_start: float | None = None
 
 _REDIRECT_PATHS = {
     "/": REPO_URL,
@@ -134,10 +139,13 @@ def _etag(body: bytes) -> str:
 
 
 def _etag_matches(if_none_match: str | None, etag: str) -> bool:
-    if not if_none_match:
+    if not if_none_match or len(if_none_match) > _MAX_IF_NONE_MATCH_LEN:
         return False
     target = etag.removeprefix("W/").strip()
-    for raw in if_none_match.split(","):
+    parts = if_none_match.split(",", _MAX_IF_NONE_MATCH_TAGS + 1)
+    if len(parts) > _MAX_IF_NONE_MATCH_TAGS:
+        return False
+    for raw in parts:
         candidate = raw.strip()
         if candidate == "*":
             return True
@@ -221,6 +229,7 @@ def base_headers() -> dict[str, str]:
         "X-ANIMEAPI-UPDATED": get_api_updated(),
         "X-ANIMEAPI-SERVER-UPDATED": get_server_updated(),
         "Access-Control-Allow-Origin": "*",
+        "X-Content-Type-Options": "nosniff",
     }
 
 
@@ -296,6 +305,14 @@ def error_result(
 
 
 def _redirect_result(path: str, location: str, *, is_head: bool = False) -> ApiResult:
+    if "\r" in location or "\n" in location:
+        return error_result(
+            path,
+            "Internal server error",
+            500,
+            "Invalid redirect target",
+            is_head=is_head,
+        )
     return finalize_response(
         path,
         None,
@@ -305,6 +322,16 @@ def _redirect_result(path: str, location: str, *, is_head: bool = False) -> ApiR
     )
 
 
+def _decode_entry(data: str | bytes | dict[str, Any]) -> dict[str, Any] | None:
+    if isinstance(data, dict):
+        return data
+    try:
+        parsed = json.loads(data)
+    except (ValueError, TypeError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
 def plan_request(
     method: str,
     raw_path: str,
@@ -312,11 +339,15 @@ def plan_request(
     *,
     if_none_match: str | None = None,
     req_start: float | None = None,
+    decode_path: bool = True,
 ) -> ApiResult | LookupPlan:
     """Handle non-DB routes directly, or return a LookupPlan for the single DB lookup."""
     start = req_start if req_start is not None else time()
+    global _runtime_start
+    if _runtime_start is None:
+        _runtime_start = start
     method_upper = method.upper()
-    path = unquote(raw_path)
+    path = unquote(raw_path) if decode_path else raw_path
     is_head = method_upper == "HEAD"
 
     if method_upper not in ("GET", "HEAD"):
@@ -430,6 +461,15 @@ def plan_request(
                 "Platform ID not found, please specify platform ID by adding `platform_id` parameter",
                 is_head=is_head,
             )
+        raw_id = str(platform_id)
+        if len(raw_id) > _MAX_PLATFORM_ID_LEN:
+            return error_result(
+                path,
+                "Invalid platform ID",
+                400,
+                "Platform ID is too long",
+                is_head=is_head,
+            )
         if platform in ("kurozora", "myanili"):
             return error_result(
                 path,
@@ -447,7 +487,7 @@ def plan_request(
                 is_head=is_head,
             )
         if platform == "trakt":
-            bad_id = invalid_trakt_redirect_id(str(platform_id))
+            bad_id = invalid_trakt_redirect_id(raw_id)
             if bad_id is not None:
                 return error_result(
                     path,
@@ -456,10 +496,9 @@ def plan_request(
                     f"Trakt ID for {bad_id} is not an `int`. Please convert the slug to `int` ID using Trakt API to proceed.",
                     is_head=is_head,
                 )
-        if platform == "themoviedb" and "/" not in str(platform_id):
-            platform_id = f"movie/{platform_id}"
+        if platform == "themoviedb" and "/" not in raw_id:
+            raw_id = f"movie/{raw_id}"
 
-        raw_id = str(platform_id)
         return LookupPlan(
             "redirect",
             path,
@@ -477,6 +516,22 @@ def plan_request(
         raw_platform, raw_id = path.lstrip("/").split("/", 1)
         if raw_platform and raw_id:
             platform = resolve_platform(raw_platform.lower())
+            if not is_valid_target(platform):
+                return error_result(
+                    path,
+                    "Not found",
+                    404,
+                    f"Platform {platform} not found or not supported",
+                    is_head=is_head,
+                )
+            if len(raw_id) > _MAX_PLATFORM_ID_LEN:
+                return error_result(
+                    path,
+                    "Invalid platform ID",
+                    400,
+                    "Platform ID is too long",
+                    is_head=is_head,
+                )
             if is_season_zero(raw_id):
                 return error_result(
                     path,
@@ -533,8 +588,8 @@ def finish_lookup(
 
     if plan.kind == "heartbeat":
         if data is not None:
-            entry = data if isinstance(data, dict) else json.loads(data)
-            if entry.get("myanimelist") == 1:
+            entry = _decode_entry(data)
+            if entry is not None and entry.get("myanimelist") == 1:
                 end = lookup_end if lookup_end is not None else time()
                 start = lookup_start if lookup_start is not None else plan.req_start
                 return json_result(
@@ -542,7 +597,7 @@ def finish_lookup(
                     {
                         "status": "OK",
                         "code": 200,
-                        "request_time": f"{round(end - _RUNTIME_START, 3)}s",
+                        "request_time": f"{round(end - (_runtime_start or start), 3)}s",
                         "response_time": f"{round(end - start, 3)}s",
                         "request_epoch": plan.req_start,
                     },
@@ -586,7 +641,18 @@ def finish_lookup(
         )
 
     # plan.kind == "redirect"
-    entry = data if isinstance(data, dict) else json.loads(data)
+    entry = _decode_entry(data)
+    if entry is None:
+        return json_result(
+            plan.path,
+            {
+                "error": "Internal server error",
+                "code": 500,
+                "message": "Corrupted entry payload",
+            },
+            status=500,
+            is_head=plan.is_head,
+        )
     uri, err = resolve_target_uri(
         plan.target, entry, plan.platform, plan.raw_platform_id
     )
