@@ -105,7 +105,7 @@ paths:
             Location:
               schema:
                 type: string
-              example: "https://raw.githubusercontent.com/nattadasu/animeApi/v3/api/animeapi.tsv"
+              example: "https://raw.githubusercontent.com/nattadasu/animeApi/v3/database/animeapi.tsv"
   /schema.json:
     get:
       summary: Get JSON schema

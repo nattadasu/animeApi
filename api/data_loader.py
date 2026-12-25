@@ -171,12 +171,7 @@ def load_tsv_data() -> Any:
             # A stale or unreadable cache must not prevent loading the TSV.
             pass
 
-    api_tsv = Path(__file__).resolve().parent / "animeapi.tsv"
-    tsv_path = (
-        api_tsv
-        if api_tsv.exists()
-        else Path(__file__).resolve().parent.parent / "database" / "animeapi.tsv"
-    )
+    tsv_path = Path(__file__).resolve().parent.parent / "database" / "animeapi.tsv"
     rows: list[tuple[Any, ...]] = []
     with open(tsv_path, "r", encoding="utf-8", newline="") as f:
         reader = csv.reader(f, delimiter="\t")

@@ -9,7 +9,7 @@ ANIMEAPI_JSON_URL = (
     "https://raw.githubusercontent.com/nattadasu/animeApi/v3/database/animeapi.json"
 )
 ANIMEAPI_TSV_URL = (
-    "https://raw.githubusercontent.com/nattadasu/animeApi/v3/api/animeapi.tsv"
+    "https://raw.githubusercontent.com/nattadasu/animeApi/v3/database/animeapi.tsv"
 )
 
 # Paths that must always reach the origin: health probes and provider redirects.

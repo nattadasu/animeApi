@@ -135,7 +135,7 @@ def _write_batch(sql_file: Any, insert_prefix: str, batch: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--source", type=Path, default=Path("api/animeapi.tsv"), help="Source TSV"
+        "--source", type=Path, default=Path("database/animeapi.tsv"), help="Source TSV"
     )
     parser.add_argument(
         "--output", type=Path, required=True, help="Generated SQL file destination"

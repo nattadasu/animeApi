@@ -401,7 +401,7 @@ curl https://<your-worker>/myanimelist/1
 
 #### Updates, retries, and rollback
 
-The `[v3] Generate Database` workflow hashes `api/animeapi.tsv` before and
+The `[v3] Generate Database` workflow hashes `database/animeapi.tsv` before and
 after generation. When that hash changes, when a push changes the TSV, or when
 `force_d1_sync` is enabled, it applies D1 migrations, skips the import only if
 the stored source hash already matches, imports a staged replacement dataset,
@@ -412,7 +412,7 @@ To refresh D1 manually, regenerate and import the seed with the production
 commands above. To roll back to an earlier TSV revision:
 
 ```sh
-git show <previous-revision>:api/animeapi.tsv > .wrangler/previous-animeapi.tsv
+git show <previous-revision>:database/animeapi.tsv > .wrangler/previous-animeapi.tsv
 uv run python scripts/export_worker_d1.py \
   --source .wrangler/previous-animeapi.tsv \
   --output .wrangler/animeapi-d1-rollback.sql

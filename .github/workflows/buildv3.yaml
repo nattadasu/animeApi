@@ -38,7 +38,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "api/index.py"
-      - "api/animeapi.tsv"
+      - "database/animeapi.tsv"
       - "api/robots.txt"
       - "public/favicon.ico"
 
@@ -120,13 +120,13 @@ jobs:
           else
             echo '{}' > /tmp/status_before.json
           fi
-          tsv_sha256=$(sha256sum api/animeapi.tsv | cut -d ' ' -f 1)
+          tsv_sha256=$(sha256sum database/animeapi.tsv | cut -d ' ' -f 1)
           echo "tsv_sha256=$tsv_sha256" >> "$GITHUB_OUTPUT"
 
           tsv_changed_on_push=false
           if [[ "$GITHUB_EVENT_NAME" == "push" ]] && jq -e '
             [.commits[]? | (.added[]?, .modified[]?, .removed[]?)]
-            | index("api/animeapi.tsv") != null
+            | index("database/animeapi.tsv") != null
           ' "$GITHUB_EVENT_PATH" > /dev/null; then
             tsv_changed_on_push=true
           fi
@@ -184,7 +184,7 @@ jobs:
             echo "No changes to commit"
           fi
 
-          tsv_sha256_after=$(sha256sum api/animeapi.tsv | cut -d ' ' -f 1)
+          tsv_sha256_after=$(sha256sum database/animeapi.tsv | cut -d ' ' -f 1)
           echo "tsv_sha256_after=$tsv_sha256_after" >> "$GITHUB_OUTPUT"
           if [[ "$TSV_SHA256_BEFORE" != "$tsv_sha256_after" ]]; then
             echo "tsv_changed=true" >> "$GITHUB_OUTPUT"
@@ -231,12 +231,12 @@ jobs:
           fi
 
           uv run python scripts/export_worker_d1.py \
-            --source api/animeapi.tsv \
+            --source database/animeapi.tsv \
             --output "$RUNNER_TEMP/animeapi-d1-seed.sql"
           uv run pywrangler d1 execute ANIMEAPI_DB --remote \
             --file "$RUNNER_TEMP/animeapi-d1-seed.sql" --yes
 
-          expected_rows="$(python3 -c 'import csv; f=open("api/animeapi.tsv", encoding="utf-8", newline=""); print(sum(1 for _ in csv.DictReader(f, delimiter="\t")))')"
+          expected_rows="$(python3 -c 'import csv; f=open("database/animeapi.tsv", encoding="utf-8", newline=""); print(sum(1 for _ in csv.DictReader(f, delimiter="\t")))')"
           verified_state="$(
             uv run pywrangler d1 execute ANIMEAPI_DB --remote --json \
               --command "SELECT source_sha256, row_count FROM anime_data_sync_state WHERE id = 1;" \
