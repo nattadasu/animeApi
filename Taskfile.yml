@@ -1,0 +1,151 @@
+version: "3"
+
+dotenv:
+  - ".env"
+
+vars:
+  DB_NAME: ANIMEAPI_DB
+  TSV: database/animeapi.tsv
+  SEED_SQL: build/animeapi-d1-seed.sql
+
+tasks:
+  default:
+    cmds:
+      - task --list
+
+  list:
+    desc: List available tasks
+    cmds:
+      - task --list
+
+  install:
+    desc: Sync Python environment (generator + server extras, dev group)
+    cmds:
+      - uv sync --frozen --extra generator --extra server
+
+  generate:
+    desc: Generate database outputs (full pipeline, network)
+    deps: [install]
+    cmds:
+      - uv run generator
+
+  generate:offline:
+    desc: Generate from local raw caches only (--no-fetch, no network)
+    deps: [install]
+    cmds:
+      - uv run generator --no-fetch
+
+  generate:force:
+    desc: Generate and force dump even with no git changes (--force-dump)
+    deps: [install]
+    cmds:
+      - uv run generator --force-dump
+
+  future:
+    desc: Fetch future-season sideload data (needs aod.json from a generate run)
+    deps: [install]
+    preconditions:
+      - sh: test -f database/raw/aod.json
+        msg: "database/raw/aod.json missing — run `task generate` first"
+    cmds:
+      - uv run scripts/fetch_future_seasons.py
+
+  pickle:
+    desc: Regenerate database/animeapi.pkl from the TSV
+    deps: [install]
+    preconditions:
+      - sh: test -f {{.TSV}}
+        msg: "{{.TSV}} missing — run `task generate` first"
+    cmds:
+      - uv run scripts/regen_pickle.py
+
+  tsv:diff:
+    desc: Diff TSVs (override OLD/NEW vars; extra flags via -- …)
+    vars:
+      OLD: "HEAD~1:database/animeapi.tsv"
+      NEW: "database/animeapi.tsv"
+    cmds:
+      - uv run scripts/tsv_diff.py {{.OLD}} {{.NEW}} {{.CLI_ARGS}}
+
+  lint:
+    desc: Ruff check generator/, scripts/ and api/
+    cmds:
+      - uvx ruff check generator scripts api
+
+  format:
+    desc: Ruff-format generator/ and scripts/ in place
+    cmds:
+      - uvx ruff format generator scripts
+
+  test:
+    desc: Lint and byte-compile everything (repo has no test suite)
+    deps: [lint]
+    cmds:
+      - uv run -m compileall -q generator scripts api
+
+  validate:
+    desc: Validate generated animeapi.json against api/schema.json
+    deps: [install]
+    preconditions:
+      - sh: test -f database/animeapi.json
+        msg: "database/animeapi.json missing — run `task generate` first"
+    cmds:
+      - uv run python -c "import sys; sys.path.insert(0, 'generator'); from utils import validate_schema; validate_schema()"
+
+  dev:api:
+    desc: Run local Flask API server on port 3000 (api/ package)
+    deps: [install]
+    cmds:
+      - uv run -m api
+
+  dev:worker:
+    desc: Run Cloudflare Worker locally via pywrangler (local D1 state)
+    deps: [install]
+    cmds:
+      - uv run pywrangler dev
+
+  d1:export:
+    desc: Export TSV to staged D1 seed SQL (build/animeapi-d1-seed.sql)
+    deps: [install]
+    preconditions:
+      - sh: test -f {{.TSV}}
+        msg: "{{.TSV}} missing — run `task generate` first"
+    cmds:
+      - mkdir -p build
+      - uv run scripts/export_worker_d1.py --source {{.TSV}} --output {{.SEED_SQL}}
+
+  d1:migrate:local:
+    desc: Apply D1 migrations to local state
+    cmds:
+      - uv run pywrangler d1 migrations apply {{.DB_NAME}} --local
+
+  d1:migrate:remote:
+    desc: Apply D1 migrations to the REMOTE database
+    prompt: Apply migrations to the REMOTE D1 database?
+    cmds:
+      - uv run pywrangler d1 migrations apply {{.DB_NAME}} --remote --force
+
+  d1:seed:local:
+    desc: Migrate and seed LOCAL D1 from current TSV
+    deps: [d1:migrate:local, d1:export]
+    cmds:
+      - uv run pywrangler d1 execute {{.DB_NAME}} --local --file {{.SEED_SQL}}
+
+  d1:seed:remote:
+    desc: Migrate and reseed REMOTE D1 from current TSV
+    prompt: Reseed the REMOTE D1 database from {{.TSV}}?
+    deps: [d1:migrate:remote, d1:export]
+    cmds:
+      - uv run pywrangler d1 execute {{.DB_NAME}} --remote --file {{.SEED_SQL}}
+
+  clean:outputs:
+    desc: Delete generated merged outputs (animeapi.json/tsv/pkl)
+    prompt: Delete generated database outputs?
+    cmds:
+      - rm -f database/animeapi.json database/animeapi.tsv database/animeapi.pkl
+
+  clean:caches:
+    desc: Delete downloader cache metadata and unlinked byproducts in raw/
+    prompt: Delete raw cache metadata files?
+    cmds:
+      - rm -f database/raw/.downloader.tsv database/raw/*.hash database/raw/*.etag database/raw/*_unlinked.json
