@@ -230,37 +230,37 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 24 December 2026 12:10:54 UTC
+Last updated: 26 December 2026 12:16:27 UTC
 <!-- /updated -->
 
 <!-- counters -->
 | Platform           |     Count |
 | :----------------- | --------: |
-| aniDB              |     14783 |
-| AniList            |     22717 |
-| Anime News Network |     12798 |
-| Anime-Planet       |     26946 |
-| aniSearch          |     21403 |
-| Annict             |     13198 |
-| Hikka              |     30256 |
-| IMDb               |      6341 |
-| Kaize              |     24757 |
-| Kitsu              |     22510 |
-| Letterboxd         |      1264 |
-| LiveChart          |     12538 |
-| MyAnimeList        |     31190 |
-| Nautiljon          |      9134 |
-| Notify.moe         |     16762 |
-| Otak Otaku         |      3163 |
-| Shikimori          |     31190 |
+| aniDB              |     14757 |
+| AniList            |     22707 |
+| Anime News Network |     12839 |
+| Anime-Planet       |     26959 |
+| aniSearch          |     21416 |
+| Annict             |     13187 |
+| Hikka              |     30374 |
+| IMDb               |      6343 |
+| Kaize              |     24755 |
+| Kitsu              |     22508 |
+| Letterboxd         |      1265 |
+| LiveChart          |     12542 |
+| MyAnimeList        |     31173 |
+| Nautiljon          |      8961 |
+| Notify.moe         |     16759 |
+| Otak Otaku         |      3164 |
+| Shikimori          |     31173 |
 | Shoboi/Syobocal    |      6368 |
 | Silver Yasha       |      5446 |
-| SIMKL              |     14764 |
-| The Movie Database |      8445 |
-| The TVDB           |      5317 |
-| Trakt              |      7306 |
+| SIMKL              |     14775 |
+| The Movie Database |      8454 |
+| The TVDB           |      5319 |
+| Trakt              |      7307 |
 |                    |           |
-| **Total**          | **38516** |
+| **Total**          | **38589** |
 <!-- /counters -->
 
 ## Usage
@@ -503,8 +503,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1798114254,
-    "iso": "2026-12-24T12:10:54.673937+00:00"
+    "timestamp": 1798287387,
+    "iso": "2026-12-26T12:16:27.787087+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -519,7 +519,6 @@ GET /status
     "gh:rensetsu/db.trakt.extended-anitrakt",
     "gh:Fribb/anime-lists",
     "https://kaize.io",
-    "https://nautiljon.com",
     "https://otakotaku.com",
     "https://livechart.me",
     "https://shikimori.one",
@@ -530,30 +529,30 @@ GET /status
   "license": "MIT AND ODbL-1.0 AND DbCL-1.0 AND CC0-1.0",
   "website": "https://animeapi.my.id",
   "counts": {
-    "anidb": 14783,
-    "anilist": 22717,
-    "animenewsnetwork": 12798,
-    "animeplanet": 26946,
-    "anisearch": 21403,
-    "annict": 13198,
-    "hikka": 30256,
-    "imdb": 6341,
-    "kaize": 24757,
-    "kitsu": 22510,
-    "letterboxd": 1264,
-    "livechart": 12538,
-    "myanimelist": 31190,
-    "nautiljon": 9134,
-    "notify": 16762,
-    "otakotaku": 3163,
-    "shikimori": 31190,
+    "anidb": 14757,
+    "anilist": 22707,
+    "animenewsnetwork": 12839,
+    "animeplanet": 26959,
+    "anisearch": 21416,
+    "annict": 13187,
+    "hikka": 30374,
+    "imdb": 6343,
+    "kaize": 24755,
+    "kitsu": 22508,
+    "letterboxd": 1265,
+    "livechart": 12542,
+    "myanimelist": 31173,
+    "nautiljon": 8961,
+    "notify": 16759,
+    "otakotaku": 3164,
+    "shikimori": 31173,
     "shoboi": 6368,
     "silveryasha": 5446,
-    "simkl": 14764,
-    "themoviedb": 8445,
-    "thetvdb": 5317,
-    "trakt": 7306,
-    "total": 38516
+    "simkl": 14775,
+    "themoviedb": 8454,
+    "thetvdb": 5319,
+    "trakt": 7307,
+    "total": 38589
   },
   "endpoints": {
     "$comment": "The endpoints are stated in Python regex format. Platform aliases supported for direct lookup for platform specific endpoints (see ?P<alias> in regex).",
@@ -633,7 +632,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/24/2026 12:10:54 UTC
+Updated on 12/26/2026 12:16:27 UTC
 ```
 <!-- /updated-txt -->
 
