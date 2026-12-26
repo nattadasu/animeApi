@@ -46,270 +46,349 @@ from prettyprint import Platform, Status
 from utils import check_git_any_changes, proc_stop, validate_json_files
 
 
-def main() -> None:
-    """Main function"""
+class PipelineMetrics:
+    """Tracks timing and status for pipeline stages."""
 
-    start_time = time()
-    run_metrics: dict[str, Any] = {
-        "timestamp": datetime.datetime.now(tz=datetime.UTC).isoformat(),
-        "status": "failed",
-        "duration_seconds": 0,
-        "stages": {},
+    def __init__(self) -> None:
+        self.start_time = time()
+        self.stages: dict[str, float] = {}
+        self.status: str = "failed"
+        self.error: str | None = None
+
+    @property
+    def duration(self) -> float:
+        return time() - self.start_time
+
+    def stage(self, name: str) -> None:
+        """Record elapsed time for a completed stage."""
+        self.stages[name] = self.duration
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "timestamp": datetime.datetime.now(tz=datetime.UTC).isoformat(),
+            "status": self.status,
+            "duration_seconds": self.duration,
+            "stages": dict(self.stages),
+            "error": self.error,
+        }
+
+
+def _fetch_aod() -> dict[str, Any]:
+    """Fetch AOD and merge sideload future seasonal data."""
+    aod = get_anime_offline_database()
+
+    sideload_path = "database/raw/sideload_future.json"
+    try:
+        with open(sideload_path, "r", encoding="utf-8") as sf:
+            sideload_data = json.load(sf)
+
+        if "data" not in aod:
+            return aod
+
+        from aod_entry import AodEntry
+
+        id_to_aod_entry: dict[str, dict[str, Any]] = {}
+        for item in aod["data"]:
+            entry = AodEntry.from_aod_dict(item)
+            for id_str in entry.id_set:
+                id_to_aod_entry[id_str] = item
+
+        merged_count = 0
+        added_count = 0
+
+        for sideloaded_item in sideload_data:
+            sideload_entry = AodEntry.from_aod_dict(sideloaded_item)
+
+            matched_item: dict[str, Any] | None = None
+            for id_str in sideload_entry.id_set:
+                if id_str in id_to_aod_entry:
+                    matched_item = id_to_aod_entry[id_str]
+                    break
+
+            mergeable = False
+            if matched_item is not None:
+                matched_entry = AodEntry.from_aod_dict(matched_item)
+                core_conflict = any(
+                    getattr(matched_entry, attr)
+                    and getattr(sideload_entry, attr)
+                    and getattr(matched_entry, attr) != getattr(sideload_entry, attr)
+                    for attr in ("anidb", "myanimelist", "anilist")
+                )
+                mergeable = not core_conflict and matched_entry.is_date_compatible(
+                    sideload_entry
+                )
+
+            if mergeable:
+                merged_sources = list(matched_item.get("sources", []))
+                for source in sideloaded_item.get("sources", []):
+                    if source not in merged_sources:
+                        merged_sources.append(source)
+                matched_item["sources"] = merged_sources
+
+                merged_synonyms = list(matched_item.get("synonyms", []))
+                for synonym in sideloaded_item.get("synonyms", []):
+                    if synonym not in merged_synonyms:
+                        merged_synonyms.append(synonym)
+                matched_item["synonyms"] = merged_synonyms
+                merged_count += 1
+            else:
+                aod["data"].append(sideloaded_item)
+                for id_str in sideload_entry.id_set:
+                    id_to_aod_entry[id_str] = sideloaded_item
+                added_count += 1
+
+        pprint.print(
+            Platform.SYSTEM,
+            Status.PASS,
+            f"Processed {len(sideload_data)} future season entries: "
+            f"added {added_count}, merged {merged_count} with existing entries",
+        )
+    except FileNotFoundError:
+        pprint.print(
+            Platform.SYSTEM,
+            Status.WARN,
+            f"Sideload file {sideload_path} not found, skipping future seasons",
+        )
+    except (
+        json.JSONDecodeError,
+        KeyError,
+        TypeError,
+        ValueError,
+        AttributeError,
+    ) as err:
+        pprint.print(
+            Platform.SYSTEM,
+            Status.WARN,
+            f"Sideload file {sideload_path} malformed ({err}), skipping future seasons",
+        )
+
+    return aod
+
+
+def _fetch_external_data() -> dict[str, Any]:
+    """Fetch all external platform data up front."""
+    return {
+        "silveryasha": simplify_silveryasha_data(),
+        "arm": get_arm(),
+        "anitrakt": get_anitrakt(),
+        "fribb": get_fribb_animelists(),
+        "otakotaku": OtakOtaku().get_anime(),
+        "kaize": Kaize(email=KAIZE_EMAIL, password=KAIZE_PASSWORD).get_anime(),
+        "hikka": Hikka().get_animes(),
+        "geckyzz": get_geckyzz_mappings(),
     }
+
+
+def _combine_direct_mergers(
+    aod_arr: list[dict[str, Any]], data: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Merge certain, O(1) direct-ID platforms before fuzzy linkers."""
+    pprint.print(Platform.HIKKA, Status.BUILD, "Combining Hikka data with AOD data")
+    aod_arr = combine_hikka(data["hikka"], aod_arr)
+
+    pprint.print(Platform.ARM, Status.BUILD, "Combining ARM data with AOD data")
+    aod_arr = combine_arm(data["arm"], aod_arr)
+
+    pprint.print(
+        Platform.FRIBB, Status.BUILD, "Combining Fribb's Animelists data with AOD data"
+    )
+    aod_arr = combine_fribb(data["fribb"], aod_arr)
+
+    pprint.print(
+        Platform.ANITRAKT, Status.BUILD, "Combining AniTrakt data with AOD data"
+    )
+    aod_arr = combine_anitrakt(data["anitrakt"], aod_arr)
+
+    pprint.print(Platform.GECKYZZ, Status.BUILD, "Combining Geckyzz data with AOD data")
+    aod_arr = combine_geckyzz(data["geckyzz"], aod_arr)
+
+    return aod_arr
+
+
+def _merge_notify(
+    aod_arr: list[dict[str, Any]], metrics: PipelineMetrics
+) -> list[dict[str, Any]]:
+    """Merge notify.moe data (snapshot + Rensetsu fallback)."""
+    pprint.print(
+        Platform.SYSTEM,
+        Status.INFO,
+        "Fetching 2025-52 snapshot and notify.moe data for merging",
+    )
+    aod_2025_52 = get_anime_offline_database_2025_52()
+    notify_rensetsu = get_notify_rensetsu()
+    metrics.stage("fetch_notify")
+
+    aod_arr = merge_notify_with_aod(aod_arr, aod_2025_52, notify_rensetsu)
+    metrics.stage("merge_notify")
+    return aod_arr
+
+
+def _link_fuzzy_platforms(
+    aod_arr: list[dict[str, Any]], data: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Link uncertain fuzzy-matching platforms after direct-ID mergers."""
+    pprint.print(
+        Platform.KAIZE,
+        Status.BUILD,
+        "Linking Kaize slug to MyAnimeList ID by fuzzy matching",
+    )
+    aod_arr = link_kaize_to_mal(data["kaize"], aod_arr)
+
+    pprint.print(
+        Platform.OTAKOTAKU, Status.BUILD, "Linking Otak Otaku ID to MyAnimeList ID"
+    )
+    aod_arr = link_otakotaku_to_mal(data["otakotaku"], aod_arr)
+
+    pprint.print(
+        Platform.SILVERYASHA,
+        Status.BUILD,
+        "Linking SilverYasha ID to MyAnimeList ID",
+    )
+    aod_arr = link_silveryasha_to_mal(data["silveryasha"], aod_arr)
+
+    return aod_arr
+
+
+def _finalize_output(aod_arr: list[dict[str, Any]], metrics: PipelineMetrics) -> None:
+    """Fix keys, restore mappings, write JSON, and print stats."""
+    final_arr = _fix_missing_keys(aod_arr)
+    metrics.stage("finalize")
+
+    final_arr = restore_notify_safe(final_arr)
+    final_arr = restore_nautiljon_safe(final_arr)
+
+    with open("database/animeapi.json", "w", encoding="utf-8") as file:
+        json.dump(final_arr, file)
+    metrics.stage("write_output")
+
+    attr = update_attribution(final_arr, attribution)
+    attr = update_markdown(attr=attr)
+    counts: dict[str, int] = attr["counts"]
+
+    print("Data parsed:")
+    for key, value in counts.items():
+        if key == "total":
+            continue
+        print(f"* {key}: {value}")
+
+
+def _fix_missing_keys(aod_arr: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Normalize every entry to the canonical output key set."""
+    final_arr: list[dict[str, Any]] = []
+    with alive_bar(len(aod_arr), title="Fixing missing keys", spinner=None) as bar:
+        for item in aod_arr:
+            data = {
+                "title": item.get("title", None),
+                "anidb": item.get("anidb", None),
+                "anilist": item.get("anilist", None),
+                "animenewsnetwork": item.get("animenewsnetwork", None),
+                "animeplanet": item.get("animeplanet", None),
+                "anisearch": item.get("anisearch", None),
+                "annict": item.get("annict", None),
+                "hikka": item.get("hikka", None),
+                "imdb": item.get("imdb", None),
+                "kaize": item.get("kaize", None),
+                "kaize_id": item.get("kaize_id", None),
+                "kitsu": item.get("kitsu", None),
+                "letterboxd_lid": item.get("letterboxd_lid", None),
+                "letterboxd_slug": item.get("letterboxd_slug", None),
+                "letterboxd_uid": item.get("letterboxd_uid", None),
+                "livechart": item.get("livechart", None),
+                "myanimelist": item.get("myanimelist", None),
+                "nautiljon": item.get("nautiljon", None),
+                "nautiljon_id": item.get("nautiljon_id", None),
+                "notify": item.get("notify", None),
+                "otakotaku": item.get("otakotaku", None),
+                "shikimori": item.get("shikimori", None),
+                "shoboi": item.get("shoboi", None),
+                "silveryasha": item.get("silveryasha", None),
+                "simkl": item.get("simkl", None),
+                "themoviedb": item.get("themoviedb", None),
+                "themoviedb_season_id": item.get("themoviedb_season_id", None),
+                "themoviedb_type": item.get("themoviedb_type", None),
+                "thetvdb": item.get("thetvdb", None),
+                "thetvdb_season_id": item.get("thetvdb_season_id", None),
+                "trakt": item.get("trakt", None),
+                "trakt_may_invalid": item.get("trakt_may_invalid", None),
+                "trakt_season": item.get("trakt_season", None),
+                "trakt_season_id": item.get("trakt_season_id", None),
+                "trakt_slug": item.get("trakt_slug", None),
+                "trakt_type": item.get("trakt_type", None),
+            }
+            final_arr.append(data)
+            bar()
+    return final_arr
+
+
+def _handle_completion(metrics: PipelineMetrics, start_time: float) -> None:
+    """Log success metrics and stop."""
+    metrics.status = "success"
+    _log_run_metrics(metrics.to_dict())
+    proc_stop(start_time, Status.INFO)
+
+
+def _handle_failure(
+    metrics: PipelineMetrics, start_time: float, err: Exception, is_interrupt: bool
+) -> None:
+    """Log failure metrics and stop with error."""
+    if is_interrupt:
+        metrics.status = "interrupted"
+        msg = "Stopped by user"
+        code = 1
+    else:
+        metrics.status = "error"
+        metrics.error = str(err)
+        msg = f"Error: {err}"
+        code = 1
+
+    _log_run_metrics(metrics.to_dict())
+    proc_stop(start_time, Status.ERR, msg, code, not is_interrupt)
+
+
+def main() -> None:
+    """Main entry point for the animeApi generator pipeline."""
+    metrics = PipelineMetrics()
 
     try:
         pprint.print(Platform.SYSTEM, Status.READY, "Generator ready to use")
 
-        stage_start = time()
-        aod = get_anime_offline_database()
+        # Stage 1: Fetch AOD (+ sideload future seasons)
+        aod = _fetch_aod()
+        metrics.stage("fetch_aod")
 
-        # Sideload future seasonal mapping data
-        sideload_path = "database/raw/sideload_future.json"
-        try:
-            with open(sideload_path, "r", encoding="utf-8") as sf:
-                sideload_data = json.load(sf)
-                if "data" in aod:
-                    from aod_entry import AodEntry
-
-                    # Index existing AOD entries by their extracted IDs
-                    id_to_aod_entry = {}
-                    for item in aod["data"]:
-                        entry = AodEntry.from_aod_dict(item)
-                        for id_str in entry.id_set:
-                            id_to_aod_entry[id_str] = item
-
-                    merged_count = 0
-                    added_count = 0
-
-                    for sideloaded_item in sideload_data:
-                        sideload_entry = AodEntry.from_aod_dict(sideloaded_item)
-
-                        # Check if any ID overlap exists
-                        matched_item = None
-                        for id_str in sideload_entry.id_set:
-                            if id_str in id_to_aod_entry:
-                                matched_item = id_to_aod_entry[id_str]
-                                break
-
-                        # Merge only if compatible (core IDs + type/date).
-                        mergeable = False
-                        if matched_item is not None:
-                            matched_entry = AodEntry.from_aod_dict(matched_item)
-                            core_conflict = any(
-                                getattr(matched_entry, attr)
-                                and getattr(sideload_entry, attr)
-                                and getattr(matched_entry, attr)
-                                != getattr(sideload_entry, attr)
-                                for attr in ("anidb", "myanimelist", "anilist")
-                            )
-                            mergeable = (
-                                not core_conflict
-                                and matched_entry.is_date_compatible(sideload_entry)
-                            )
-
-                        if mergeable:
-                            # Order-preserving union (set order affects ID extraction).
-                            merged_sources = list(matched_item.get("sources", []))
-                            for source in sideloaded_item.get("sources", []):
-                                if source not in merged_sources:
-                                    merged_sources.append(source)
-                            matched_item["sources"] = merged_sources
-
-                            merged_synonyms = list(matched_item.get("synonyms", []))
-                            for synonym in sideloaded_item.get("synonyms", []):
-                                if synonym not in merged_synonyms:
-                                    merged_synonyms.append(synonym)
-                            matched_item["synonyms"] = merged_synonyms
-
-                            merged_count += 1
-                        else:
-                            # Truly new entry - add it and index its IDs
-                            aod["data"].append(sideloaded_item)
-                            for id_str in sideload_entry.id_set:
-                                id_to_aod_entry[id_str] = sideloaded_item
-                            added_count += 1
-
-                    pprint.print(
-                        Platform.SYSTEM,
-                        Status.PASS,
-                        f"Processed {len(sideload_data)} future season entries: added {added_count}, merged {merged_count} with existing entries",
-                    )
-        except FileNotFoundError:
-            pprint.print(
-                Platform.SYSTEM,
-                Status.WARN,
-                f"Sideload file {sideload_path} not found, skipping future seasons",
-            )
-        except (
-            json.JSONDecodeError,
-            KeyError,
-            TypeError,
-            ValueError,
-            AttributeError,
-        ) as err:
-            pprint.print(
-                Platform.SYSTEM,
-                Status.WARN,
-                f"Sideload file {sideload_path} malformed ({err}), skipping future seasons",
-            )
-
+        # Stage 2: Simplify AOD
         aod_arr = simplify_aod_data(aod)
-        run_metrics["stages"]["fetch_aod"] = time() - stage_start
+        metrics.stage("simplify_aod")
 
-        # Get old AOD snapshot and notify data for merging
-        pprint.print(
-            Platform.SYSTEM,
-            Status.INFO,
-            "Fetching 2025-52 snapshot and notify.moe data for merging",
-        )
-        stage_start = time()
-        aod_2025_52 = get_anime_offline_database_2025_52()
-        notify_rensetsu = get_notify_rensetsu()
-        run_metrics["stages"]["fetch_notify"] = time() - stage_start
-
-        # Merge notify.moe data (snapshot optional, Rensetsu is fallback)
-        stage_start = time()
-        aod_arr = merge_notify_with_aod(aod_arr, aod_2025_52, notify_rensetsu)
-        run_metrics["stages"]["merge_notify"] = time() - stage_start
-
-        sy_ = simplify_silveryasha_data()
-        arm = get_arm()
-        anitrakt = get_anitrakt()
-        fribb = get_fribb_animelists()
-        ota = OtakOtaku().get_anime()
-        kza = Kaize(
-            email=KAIZE_EMAIL,
-            password=KAIZE_PASSWORD,
-        ).get_anime()
-        hka = Hikka().get_animes()
-        geckyzz = get_geckyzz_mappings()
+        # Stage 3: Fetch all external data up front
+        data = _fetch_external_data()
         validate_json_files()
         git_changes = check_git_any_changes()
         if git_changes is False:
-            proc_stop(start_time, Status.INFO, "No changes in git, exiting")
+            proc_stop(metrics.start_time, Status.INFO, "No changes in git, exiting")
         pprint.print(Platform.SYSTEM, Status.INFO, "Build database")
 
-        stage_start = time()
-        pprint.print(
-            Platform.KAIZE,
-            Status.BUILD,
-            "Linking Kaize slug to MyAnimeList ID by fuzzy matching",
-        )
-        aod_arr = link_kaize_to_mal(kza, aod_arr)
-        pprint.print(
-            Platform.OTAKOTAKU, Status.BUILD, "Linking Otak Otaku ID to MyAnimeList ID"
-        )
-        aod_arr = link_otakotaku_to_mal(ota, aod_arr)
-        pprint.print(
-            Platform.SILVERYASHA,
-            Status.BUILD,
-            "Linking SilverYasha ID to MyAnimeList ID",
-        )
-        aod_arr = link_silveryasha_to_mal(sy_, aod_arr)
-        run_metrics["stages"]["link_platforms"] = time() - stage_start
+        # Stage 4: Direct-ID mergers (certain, O(1)) — before fuzzy linkers
+        aod_arr = _combine_direct_mergers(aod_arr, data)
+        metrics.stage("combine_external_direct")
 
-        stage_start = time()
-        pprint.print(Platform.ARM, Status.BUILD, "Combining ARM data with AOD data")
-        aod_arr = combine_arm(arm, aod_arr)
-        pprint.print(
-            Platform.FRIBB,
-            Status.BUILD,
-            "Combining Fribb's Animelists data with AOD data",
-        )
-        aod_arr = combine_fribb(fribb, aod_arr)
-        pprint.print(
-            Platform.ANITRAKT, Status.BUILD, "Combining AniTrakt data with AOD data"
-        )
-        aod_arr = combine_anitrakt(anitrakt, aod_arr)
-        pprint.print(Platform.HIKKA, Status.BUILD, "Combining Hikka data with AOD data")
-        aod_arr = combine_hikka(hka, aod_arr)
-        pprint.print(
-            Platform.GECKYZZ, Status.BUILD, "Combining Geckyzz data with AOD data"
-        )
-        aod_arr = combine_geckyzz(geckyzz, aod_arr)
-        run_metrics["stages"]["combine_external"] = time() - stage_start
+        # Stage 5: Merge notify.moe
+        aod_arr = _merge_notify(aod_arr, metrics)
 
-        stage_start = time()
-        final_arr: list[dict[str, Any]] = []
-        with alive_bar(len(aod_arr), title="Fixing missing keys", spinner=None) as bar:  # type: ignore
-            for item in aod_arr:
-                # Keys sorted alphabetically, but title must be first
-                data = {
-                    "title": item.get("title", None),
-                    "anidb": item.get("anidb", None),
-                    "anilist": item.get("anilist", None),
-                    "animenewsnetwork": item.get("animenewsnetwork", None),
-                    "animeplanet": item.get("animeplanet", None),
-                    "anisearch": item.get("anisearch", None),
-                    "annict": item.get("annict", None),
-                    "hikka": item.get("hikka", None),
-                    "imdb": item.get("imdb", None),
-                    "kaize": item.get("kaize", None),
-                    "kaize_id": item.get("kaize_id", None),
-                    "kitsu": item.get("kitsu", None),
-                    "letterboxd_lid": item.get("letterboxd_lid", None),
-                    "letterboxd_slug": item.get("letterboxd_slug", None),
-                    "letterboxd_uid": item.get("letterboxd_uid", None),
-                    "livechart": item.get("livechart", None),
-                    "myanimelist": item.get("myanimelist", None),
-                    "nautiljon": item.get("nautiljon", None),
-                    "nautiljon_id": item.get("nautiljon_id", None),
-                    "notify": item.get("notify", None),
-                    "otakotaku": item.get("otakotaku", None),
-                    "shikimori": item.get("shikimori", None),
-                    "shoboi": item.get("shoboi", None),
-                    "silveryasha": item.get("silveryasha", None),
-                    "simkl": item.get("simkl", None),
-                    "themoviedb": item.get("themoviedb", None),
-                    "themoviedb_season_id": item.get("themoviedb_season_id", None),
-                    "themoviedb_type": item.get("themoviedb_type", None),
-                    "thetvdb": item.get("thetvdb", None),
-                    "thetvdb_season_id": item.get("thetvdb_season_id", None),
-                    "trakt": item.get("trakt", None),
-                    "trakt_may_invalid": item.get("trakt_may_invalid", None),
-                    "trakt_season": item.get("trakt_season", None),
-                    "trakt_season_id": item.get("trakt_season_id", None),
-                    "trakt_slug": item.get("trakt_slug", None),
-                    "trakt_type": item.get("trakt_type", None),
-                }
-                final_arr.append(data)
-                bar()
+        # Stage 6: Fuzzy-matching linkers (uncertain) — after direct mergers
+        aod_arr = _link_fuzzy_platforms(aod_arr, data)
+        metrics.stage("link_platforms")
 
-        # Restore notify.moe mappings from previous database with confidence scoring
-        final_arr = restore_notify_safe(final_arr)
+        # Stage 7: Finalize output
+        _finalize_output(aod_arr, metrics)
 
-        # Restore nautiljon mappings from previous database (worktree or git history)
-        final_arr = restore_nautiljon_safe(final_arr)
-        run_metrics["stages"]["finalize"] = time() - stage_start
+        # Done
+        _handle_completion(metrics, metrics.start_time)
 
-        stage_start = time()
-        with open("database/animeapi.json", "w", encoding="utf-8") as file:
-            json.dump(final_arr, file)
-        run_metrics["stages"]["write_output"] = time() - stage_start
-
-        attr = update_attribution(final_arr, attribution)
-        attr = update_markdown(attr=attr)
-        counts: dict[str, int] = attr["counts"]  # type: ignore
-        run_metrics["final_counts"] = counts
-        print("Data parsed:")
-        for key, value in counts.items():
-            if key == "total":
-                continue
-            print(f"* {key}: {value}")
-
-        # Log successful run
-        run_metrics["status"] = "success"
-        _log_run_metrics(run_metrics)
-        proc_stop(start_time, Status.INFO)
     except KeyboardInterrupt:
-        run_metrics["status"] = "interrupted"
-        _log_run_metrics(run_metrics)
-        proc_stop(start_time, Status.ERR, "Stopped by user", 1)
+        _handle_failure(metrics, metrics.start_time, KeyboardInterrupt(), True)
     except Exception as err:  # noqa: BLE001
-        run_metrics["status"] = "error"
-        run_metrics["error"] = str(err)
-        _log_run_metrics(run_metrics)
-        proc_stop(start_time, Status.ERR, f"Error: {err}", 1, True)
+        _handle_failure(metrics, metrics.start_time, err, False)
 
 
 def _log_run_metrics(metrics: dict[str, Any]) -> None:
@@ -318,24 +397,15 @@ def _log_run_metrics(metrics: dict[str, Any]) -> None:
         runs_file = "database/runs.json"
         runs: list[dict[str, Any]] = []
 
-        # Load existing runs
         try:
             with open(runs_file, "r", encoding="utf-8") as f:
                 runs = json.load(f)
         except FileNotFoundError:
-            runs: list[dict[str, Any]] = []
+            runs = []
 
-        # Add total duration
-        metrics["duration_seconds"] = sum(
-            v for _, v in metrics["stages"].items() if isinstance(v, (int, float))
-        )
-
-        # Append new run
         runs.append(metrics)
 
-        # Write back (keep only last 10 runs to avoid huge file)
         with open(runs_file, "w", encoding="utf-8") as f:
             json.dump(runs[-10:], f)
     except Exception as e:  # noqa: BLE001
-        # Don't crash if logging fails
         pprint.print(Platform.SYSTEM, Status.WARN, f"Failed to log metrics: {e}")

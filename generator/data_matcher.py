@@ -7,6 +7,7 @@ Reduces code duplication across Kaize, SilverYasha, OtakOtaku platforms.
 """
 
 import json
+import re
 from collections.abc import Callable
 from functools import partial
 from multiprocessing import Pool, cpu_count
@@ -25,27 +26,150 @@ ID_COUNT_MULTIPLIER_THRESHOLD = 2
 # When scores are within this many points, prefer the one with more IDs
 SCORE_DIFFERENCE_THRESHOLD = 5
 
+# Month tolerance (inclusive) when comparing release dates of two entries.
+DATE_TOLERANCE_MONTHS = 1
+
+# Start month of each anime season, used to convert season+year into a
+# comparable (year, month) stub date. Winter == 1.
+SEASON_START_MONTH = {"WINTER": 1, "SPRING": 4, "SUMMER": 7, "FALL": 10}
+
+
+def _parse_stub_date(value: str | int | None) -> tuple[int, int] | None:
+    """Parse a stub date into a comparable (year, month) tuple.
+
+    Accepts YYYY, YYYY-MM, or YYYY-MM-DD (as str or int). Missing month
+    defaults to January. Returns None if the value cannot be parsed.
+    """
+    if value is None or value == "":
+        return None
+    s = str(value).strip()
+    if not s:
+        return None
+    # YYYY-MM-DD or YYYY-MM or YYYY
+    m = re.match(r"^(\d{4})(?:-(\d{1,2}))?(?:-\d{1,2})?$", s)
+    if m:
+        year = int(m.group(1))
+        month = int(m.group(2)) if m.group(2) else 1
+        return year, month
+    # "04 Apr 2002" style (SilverYasha start_air)
+    m = re.match(
+        r"^(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})$",
+        s,
+        re.IGNORECASE,
+    )
+    if m:
+        month_map = {
+            "jan": 1,
+            "feb": 2,
+            "mar": 3,
+            "apr": 4,
+            "may": 5,
+            "jun": 6,
+            "jul": 7,
+            "aug": 8,
+            "sep": 9,
+            "oct": 10,
+            "nov": 11,
+            "dec": 12,
+        }
+        year = int(m.group(3))
+        month = month_map[m.group(2).lower()[:3]]
+        return year, month
+    # "2002 Spring" style (SilverYasha season_id)
+    m = re.match(
+        r"^(\d{4})\s+(Winter|Spring|Summer|Fall)[a-z]*$",
+        s,
+        re.IGNORECASE,
+    )
+    if m:
+        year = int(m.group(1))
+        month = SEASON_START_MONTH[m.group(2).upper()]
+        return year, month
+    return None
+
+
+def _date_within_tolerance(
+    a: tuple[int, int] | None,
+    b: tuple[int, int] | None,
+    months: int,
+) -> bool:
+    """Return True if two (year, month) dates are within `months` of each other.
+
+    Missing date info on either side cannot disprove a match (returns True).
+    """
+    if a is None or b is None:
+        return True
+    a_months = a[0] * 12 + a[1]
+    b_months = b[0] * 12 + b[1]
+    return abs(a_months - b_months) <= months
+
+
+def _extract_date(item: dict[str, Any]) -> tuple[int, int] | None:
+    """Extract a (year, month) date stub from an item using any available field."""
+    season = item.get("animeSeason") or {}
+    if season.get("year") is not None:
+        mon = SEASON_START_MONTH.get(str(season.get("season") or "").upper())
+        return (season["year"], mon or 1)
+    for key in ("start_air", "date", "year", "premiere_year", "season_id"):
+        val = item.get(key)
+        if val is not None:
+            parsed = _parse_stub_date(val)
+            if parsed is not None:
+                return parsed
+    return None
+
+
+def _extract_type(item: dict[str, Any]) -> str | None:
+    """Extract a normalized media type string from an item."""
+    raw = item.get("type") or item.get("animeType") or item.get("nm_tipe_anime")
+    if not raw:
+        return None
+    s = str(raw).upper()
+    m = re.search(r"/(TV|MOVIE|OVA|ONA|SPECIAL|MUSIC)\.", s)
+    if m:
+        return m.group(1)
+    first = s.split()[0] if s.split() else ""
+    if first in ("TV", "MOVIE", "OVA", "ONA", "SPECIAL", "MUSIC"):
+        return first
+    return None
+
+
+def _kv_ok(
+    exp_date: tuple[int, int] | None,
+    exp_type: str | None,
+    cand_date: tuple[int, int] | None,
+    cand_type: str | None,
+) -> bool:
+    """Check release date (±1 month) and media type equality.
+
+    Missing date info on either side cannot disprove a match.
+    """
+    if (
+        exp_date is not None
+        and cand_date is not None
+        and not _date_within_tolerance(exp_date, cand_date, DATE_TOLERANCE_MONTHS)
+    ):
+        return False
+    return not (
+        exp_type is not None and cand_type is not None and exp_type != cand_type
+    )
+
 
 def normalize_title(title: str) -> str:
-    """
-    Normalize title for accurate fuzzy matching.
-
-    Transliterates accented/special characters (French guillemets, macrons,
-    typographic apostrophes, etc.) to ASCII equivalents, then strips
-    non-alphanumeric characters and lowercases.
-
-    :param title: Title to normalize
-    :return: Normalized ASCII lowercase title
-    """
-    # Transliterate: é→e, ō→o, «→<<, '→', ★→*, etc.
-    result = unidecode(title)
-    # Lowercase
-    result = result.lower()
-    # Collapse whitespace
+    """Normalize title for fuzzy matching (ASCII, lowercase, alnum only)."""
+    result = unidecode(title).lower()
     result = "".join(result.split())
-    # Strip non-alphanumeric (keeps only a-z and 0-9)
-    result = "".join(c for c in result if c.isalnum())
-    return result
+    return "".join(c for c in result if c.isalnum())
+
+
+def expected_date(item: dict[str, Any]) -> tuple[int, int] | None:
+    """Extract expected (year, month) date stub from an external item."""
+    return _extract_date(item)
+
+
+def expected_type(item: dict[str, Any]) -> str | None:
+    """Extract expected media type from an external item."""
+    return _extract_type(item)
 
 
 def build_slug_index(
@@ -133,12 +257,22 @@ def fuzzy_match_batch_parallel(
 
     results = []
 
+    # Pre-compute AOD metadata once (O(M)) so KV checks are O(1) tuple lookups
+    # instead of per-candidate dict allocation (O(N×M)).
+    aod_meta = [(_extract_date(item), _extract_type(item)) for item in aod_list]
+
     # For small datasets, sequential is faster than multiprocessing overhead
     if len(unlinked) < 10:
         with alive_bar(len(unlinked), title=title, spinner=None) as bar:  # type: ignore
             for item in unlinked:
                 aod_item, id_count = fuzzy_match_with_id_check(
-                    item["title"], aod_list, aod_normalized_cache, threshold
+                    item["title"],
+                    aod_list,
+                    aod_normalized_cache,
+                    threshold,
+                    exp_date=expected_date(item),
+                    exp_type=expected_type(item),
+                    aod_meta=aod_meta,
                 )
                 if aod_item:
                     results.append((item, aod_item, id_count))
@@ -149,7 +283,11 @@ def fuzzy_match_batch_parallel(
             # Create partial function with fixed arguments
             # Item is passed as last parameter for imap_unordered
             worker_func = partial(
-                _score_single_match, aod_list, aod_normalized_cache, threshold
+                _score_single_match,
+                aod_list,
+                aod_normalized_cache,
+                aod_meta,
+                threshold,
             )
 
             # imap_unordered yields results as they complete
@@ -167,6 +305,7 @@ def fuzzy_match_batch_parallel(
 def _score_single_match(
     aod_list: list[dict[str, Any]],
     aod_normalized_cache: dict[int, str],
+    aod_meta: list[tuple[tuple[int, int] | None, str | None]],
     threshold: int,
     unlinked_item: dict[str, Any],
 ) -> tuple[dict[str, Any] | None, int]:
@@ -176,12 +315,19 @@ def _score_single_match(
 
     :param aod_list: List of AOD entries
     :param aod_normalized_cache: Pre-normalized titles
+    :param aod_meta: Pre-computed (date, type) per AOD entry (O(M))
     :param threshold: Minimum fuzzy score
     :param unlinked_item: Item to match
     :return: Tuple of (matched_item, id_count)
     """
     return fuzzy_match_with_id_check(
-        unlinked_item["title"], aod_list, aod_normalized_cache, threshold
+        unlinked_item["title"],
+        aod_list,
+        aod_normalized_cache,
+        threshold,
+        exp_date=expected_date(unlinked_item),
+        exp_type=expected_type(unlinked_item),
+        aod_meta=aod_meta,
     )
 
 
@@ -190,6 +336,9 @@ def fuzzy_match_with_id_check(
     aod_list: list[dict[str, Any]],
     aod_normalized_cache: dict[int, str] | None = None,
     threshold: int = 85,
+    exp_date: tuple[int, int] | None = None,
+    exp_type: str | None = None,
+    aod_meta: list[tuple[tuple[int, int] | None, str | None]] | None = None,
 ) -> tuple[dict[str, Any] | None, int]:
     """
     Perform fuzzy matching but prefer entries with more IDs mapped.
@@ -202,10 +351,22 @@ def fuzzy_match_with_id_check(
     This function handles duplicate titles correctly by evaluating all
     entries with the same title and choosing the one with the most IDs.
 
+    Key-value validation: release date stub must be within
+    ``DATE_TOLERANCE_MONTHS`` (±1 month), and media type must match exactly
+    (when both sides provide it). Missing date info cannot disprove a match.
+    This prevents entries from being wrongly mapped to entries with a
+    different release window or media type.
+
+    AOD metadata is pre-computed once (O(M)) in ``aod_meta`` so KV checks
+    are O(1) tuple lookups instead of per-candidate dict allocation.
+
     :param unlinked_title: Title to match
     :param aod_list: List of AOD entries to match against
     :param aod_normalized_cache: Pre-computed normalized titles indexed by list position
     :param threshold: Minimum fuzzy match score
+    :param exp_date: Expected (year, month) date stub from the external item
+    :param exp_type: Expected media type from the external item
+    :param aod_meta: Pre-computed (date, type) per AOD entry
     :return: Tuple of (matched entry or None, number of IDs in matched entry)
     """
     normalized_unlinked = normalize_title(unlinked_title)
@@ -226,6 +387,13 @@ def fuzzy_match_with_id_check(
 
         if score < threshold:
             continue
+
+        # KV pre-check: O(1) tuple comparison using pre-computed metadata.
+        # Skip candidates that fail date/type before any dict allocation.
+        if aod_meta is not None:
+            cand_date, cand_type = aod_meta[idx]
+            if not _kv_ok(exp_date, exp_type, cand_date, cand_type):
+                continue
 
         # Count non-null IDs
         id_count = sum(
