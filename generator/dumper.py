@@ -214,8 +214,17 @@ def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
             Status.INFO,
             f"Merged {len(merge_log)} partial stubs:",
         )
-        for line in merge_log:
-            pprint.print(Platform.SYSTEM, Status.WARN, f"  - {line}")
+        if len(merge_log) > 250:
+            pprint.print(
+                Platform.SYSTEM,
+                Status.WARN,
+                f"  ... ({len(merge_log)} entries merged; first 10 shown)",
+            )
+            for line in merge_log[:10]:
+                pprint.print(Platform.SYSTEM, Status.WARN, f"  - {line}")
+        else:
+            for line in merge_log:
+                pprint.print(Platform.SYSTEM, Status.WARN, f"  - {line}")
 
     # --- Phase 2: per-value dedup ---
     result: list[dict[str, Any]] = []
@@ -270,8 +279,17 @@ def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
             Status.INFO,
             f"Dedup cleaned {len(cleaned)} entries (removed duplicate mappings):",
         )
-        for line in cleaned:
-            pprint.print(Platform.SYSTEM, Status.WARN, f"  - {line}")
+        if len(cleaned) > 250:
+            pprint.print(
+                Platform.SYSTEM,
+                Status.WARN,
+                f"  ... ({len(cleaned)} entries cleaned; first 10 shown)",
+            )
+            for line in cleaned[:10]:
+                pprint.print(Platform.SYSTEM, Status.WARN, f"  - {line}")
+        else:
+            for line in cleaned:
+                pprint.print(Platform.SYSTEM, Status.WARN, f"  - {line}")
 
     if dropped:
         pprint.print(
@@ -279,8 +297,17 @@ def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
             Status.INFO,
             f"Dedup dropped {len(dropped)} entries:",
         )
-        for line in dropped:
-            pprint.print(Platform.SYSTEM, Status.WARN, f"  - {line}")
+        if len(dropped) > 250:
+            pprint.print(
+                Platform.SYSTEM,
+                Status.WARN,
+                f"  ... ({len(dropped)} entries dropped; first 10 shown)",
+            )
+            for line in dropped[:10]:
+                pprint.print(Platform.SYSTEM, Status.WARN, f"  - {line}")
+        else:
+            for line in dropped:
+                pprint.print(Platform.SYSTEM, Status.WARN, f"  - {line}")
 
     # --- Post-merge sorting ---
     # Sort by title (case-insensitive, ascending)
