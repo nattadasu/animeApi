@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -10,7 +11,12 @@ from typing import Any, Literal
 import requests as req
 from alive_progress import alive_bar  # type: ignore
 from bs4 import BeautifulSoup, Tag
-from const import FORCE_FETCH_KAIZE, GITHUB_DISPATCH, NO_FETCH
+from const import (
+    FORCE_FETCH_KAIZE,
+    GITHUB_DISPATCH,
+    KAIZE_CACHE_MAX_AGE_HOURS,
+    NO_FETCH,
+)
 from fake_useragent import FakeUserAgent  # type: ignore
 from prettyprint import Platform, PrettyPrint, Status
 
@@ -401,6 +407,19 @@ class Kaize:
                 return []
             anime_data.sort(key=lambda x: x["title"])  # type: ignore
             return anime_data
+        if not FORCE_FETCH_KAIZE and os.path.exists(file_path):
+            age_hours = (time.time() - os.path.getmtime(file_path)) / 3600
+            if age_hours < KAIZE_CACHE_MAX_AGE_HOURS:
+                pprint.print(
+                    Platform.KAIZE,
+                    Status.NOTICE,
+                    f"Kaize cache is {age_hours:.1f}h old "
+                    f"(<{KAIZE_CACHE_MAX_AGE_HOURS}h), loading local file",
+                )
+                with open(file_path, "r", encoding="utf-8") as file:
+                    anime_data = json.load(file)
+                anime_data.sort(key=lambda x: x["title"])  # type: ignore
+                return anime_data
         try:
             if GITHUB_DISPATCH and not FORCE_FETCH_KAIZE:
                 raise ConnectionError(
