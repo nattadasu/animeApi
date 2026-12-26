@@ -44,21 +44,7 @@ class Platform(Enum):
 
 
 class Status(Enum):
-    """
-    Status color to be used for pretty printing.
-
-    Supported status:
-        - Pass
-        - Fail
-        - Err
-        - Warn
-        - Info
-        - Debug
-        - Notice
-        - Log
-        - Ready
-        - Assert
-    """
+    """Status color to be used for pretty printing."""
 
     # Use Hex color codes instead of ANSI color codes
     PASS = 0x2ECC71
@@ -118,7 +104,7 @@ def calculate_contrast_ratio(r: int, g: int, b: int) -> float:
 
 
 class PrettyPrint:
-    """Pretty print for the proccess"""
+    """Pretty print for the process"""
 
     def __init__(self, show_date: bool = True, show_time: bool = True) -> None:
         """

@@ -11,7 +11,6 @@ from typing import Any
 import pandas as pd
 import requests
 from alive_progress import alive_bar  # type: ignore
-
 from const import pprint
 from prettyprint import Platform, Status
 
@@ -159,20 +158,7 @@ def _merge_entries(target: dict[str, Any], source: dict[str, Any]) -> list[str]:
 
 
 def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """
-    Deduplicate entries before dumping.
-
-    1. Merge: entries with the same title that share at least one ID and
-       have no clashing IDs are merged into one (first entry wins).
-    2. Each dedup-eligible mapping value must be unique across all entries.
-       If a value already appeared in a previous entry (same column),
-       null it on the current entry.
-    3. After nulling, if the entry has NO dedup-eligible mappings left,
-       drop it entirely.
-
-    trakt/thetvdb/themoviedb/imdb columns are excluded from comparison
-    because they use series-based entries unlike the season-based anime DBs.
-    """
+    """Deduplicate entries before dumping."""
 
     # --- Pre-merge sorting ---
     # Sort by MyAnimeList ID (ascending, nulls at the end) then title (case-insensitive)

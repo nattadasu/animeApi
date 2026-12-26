@@ -7,10 +7,9 @@ from typing import Any
 
 import requests
 from alive_progress import alive_bar  # type: ignore
-from requests import HTTPError, RequestException, Response
-
 from const import FORCE_FETCH_HIKKA, GITHUB_DISPATCH, NO_FETCH
 from prettyprint import Platform, PrettyPrint, Status
+from requests import HTTPError, RequestException, Response
 
 pprint = PrettyPrint()
 
@@ -120,9 +119,7 @@ class Hikka:
             pagination = data.get("pagination", {})
 
             total_anime = pagination.get("total", 0)
-            # Do NOT use pagination["pages"] here — that value was computed
-            # with size=1, so it equals total_anime (one page per entry).
-            # Re-derive the correct page count from the actual fetch size.
+            # pagination["pages"] used size=1; re-derive from page_size.
             total_pages = (total_anime + page_size - 1) // page_size
 
             pprint.print(

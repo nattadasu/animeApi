@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 
 @dataclass
@@ -24,14 +24,73 @@ class AodEntry:
     simkl: int | None = None
     annict: int | None = None
     shoboi: int | None = None
+    anime_season: str | None = None
+    anime_year: int | None = None
+    anime_type: str | None = None
 
     # Track all extracted IDs for comparison
     id_set: set[str] = field(default_factory=set, init=False)
+
+    # Season -> month mapping (approximate start month of each season)
+    SEASON_TO_MONTH: ClassVar[dict[str, int]] = {
+        "WINTER": 1,
+        "SPRING": 4,
+        "SUMMER": 7,
+        "FALL": 10,
+    }
+    # Maximum allowed month difference between two same-titled entries
+    # before we refuse to merge them (tolerable error in months)
+    DATE_TOLERANCE_MONTHS: ClassVar[int] = 2
 
     def __post_init__(self):
         """Extract IDs from sources and populate id_set"""
         self._extract_ids_from_sources()
         self.populate_id_set()
+
+    def is_date_compatible(self, other: "AodEntry") -> bool:
+        """
+        Sanity check: two same-titled entries with no overlapping IDs should
+        only be merged if their release dates and title formats are compatible.
+
+        Rules:
+        - Title format (type) must match exactly when both are known
+          (e.g. TV vs OVA vs MOVIE are different anime).
+        - If both entries have a year, the years MUST be equal.
+        - If both entries have a season, the months must be within
+          DATE_TOLERANCE_MONTHS of each other.
+        - Missing date/type info is treated as "unknown" and does not block a merge.
+
+        :param other: Another AodEntry to compare with
+        :return: True if dates and type are compatible (or unknown), False otherwise
+        """
+        # Title format must match exactly when both are known
+        if (
+            self.anime_type is not None
+            and other.anime_type is not None
+            and self.anime_type != other.anime_type
+        ):
+            return False
+
+        # Year must match exactly when both are known
+        if (
+            self.anime_year is not None
+            and other.anime_year is not None
+            and self.anime_year != other.anime_year
+        ):
+            return False
+
+        # Season/month must be within tolerance when both are known
+        if self.anime_season is not None and other.anime_season is not None:
+            self_month = self.SEASON_TO_MONTH.get(self.anime_season.upper())
+            other_month = self.SEASON_TO_MONTH.get(other.anime_season.upper())
+            if (
+                self_month is not None
+                and other_month is not None
+                and abs(self_month - other_month) > self.DATE_TOLERANCE_MONTHS
+            ):
+                return False
+
+        return True
 
     def _extract_ids_from_sources(self):
         """
@@ -121,7 +180,14 @@ class AodEntry:
         :param aod_dict: Dictionary from anime-offline-database
         :return: AodEntry instance
         """
-        return cls(title=aod_dict["title"], sources=aod_dict["sources"])
+        anime_season = aod_dict.get("animeSeason", {}) or {}
+        return cls(
+            title=aod_dict["title"],
+            sources=aod_dict["sources"],
+            anime_season=anime_season.get("season"),
+            anime_year=anime_season.get("year"),
+            anime_type=aod_dict.get("type"),
+        )
 
     def to_simplified_dict(self) -> dict[str, Any]:
         """
@@ -169,6 +235,13 @@ def merge_aod_entries_if_compatible(
     if entry1.has_overlapping_ids(entry2):
         # Entries have overlapping IDs, they're the same anime
         # Return None to indicate they should NOT be merged
+        return None
+
+    # Sanity check: entries with no overlapping IDs but the same title
+    # should only be merged if their release dates are compatible.
+    # Prevents merging two different anime that happen to share a title
+    # (e.g., "Vampire" 1968 TV vs "Vampire" 2011 OVA).
+    if not entry1.is_date_compatible(entry2):
         return None
 
     # Merge by combining all IDs

@@ -75,10 +75,7 @@ Examples:
 
 
 def _apply_args_to_env(args: argparse.Namespace) -> None:
-    """
-    Merge parsed CLI flags into os.environ so const.py picks them up.
-    Existing env vars already set to a truthy value are left untouched.
-    """
+    """Merge parsed CLI flags into os.environ so const.py picks them up."""
     flag_map = {
         "force_fetch_hikka": "FORCE_FETCH_HIKKA",
         "force_fetch_nautiljon": "FORCE_FETCH_NAUTILJON",

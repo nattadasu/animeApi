@@ -2,7 +2,6 @@ import os
 from typing import Any
 
 from dotenv import load_dotenv
-
 from prettyprint import PrettyPrint
 
 # if .env file exists, load it

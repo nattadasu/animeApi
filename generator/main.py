@@ -6,7 +6,6 @@ from time import time
 from typing import Any
 
 from alive_progress import alive_bar  # type: ignore
-
 from combiner import (
     combine_anitrakt,
     combine_arm,
@@ -93,19 +92,35 @@ def main() -> None:
                                 matched_item = id_to_aod_entry[id_str]
                                 break
 
-                        if matched_item:
-                            # Merge sources and synonyms instead of appending a duplicate
-                            merged_sources = set(
-                                matched_item.get("sources", [])
-                                + sideloaded_item.get("sources", [])
+                        # Merge only if compatible (core IDs + type/date).
+                        mergeable = False
+                        if matched_item is not None:
+                            matched_entry = AodEntry.from_aod_dict(matched_item)
+                            core_conflict = any(
+                                getattr(matched_entry, attr)
+                                and getattr(sideload_entry, attr)
+                                and getattr(matched_entry, attr)
+                                != getattr(sideload_entry, attr)
+                                for attr in ("anidb", "myanimelist", "anilist")
                             )
-                            matched_item["sources"] = list(merged_sources)
+                            mergeable = (
+                                not core_conflict
+                                and matched_entry.is_date_compatible(sideload_entry)
+                            )
 
-                            merged_synonyms = set(
-                                matched_item.get("synonyms", [])
-                                + sideloaded_item.get("synonyms", [])
-                            )
-                            matched_item["synonyms"] = list(merged_synonyms)
+                        if mergeable:
+                            # Order-preserving union (set order affects ID extraction).
+                            merged_sources = list(matched_item.get("sources", []))
+                            for source in sideloaded_item.get("sources", []):
+                                if source not in merged_sources:
+                                    merged_sources.append(source)
+                            matched_item["sources"] = merged_sources
+
+                            merged_synonyms = list(matched_item.get("synonyms", []))
+                            for synonym in sideloaded_item.get("synonyms", []):
+                                if synonym not in merged_synonyms:
+                                    merged_synonyms.append(synonym)
+                            matched_item["synonyms"] = merged_synonyms
 
                             merged_count += 1
                         else:

@@ -10,9 +10,8 @@ from typing import Any, Literal
 import requests as req
 from alive_progress import alive_bar  # type: ignore
 from bs4 import BeautifulSoup, Tag
-from fake_useragent import FakeUserAgent  # type: ignore
-
 from const import FORCE_FETCH_KAIZE, GITHUB_DISPATCH, NO_FETCH
+from fake_useragent import FakeUserAgent  # type: ignore
 from prettyprint import Platform, PrettyPrint, Status
 
 pprint = PrettyPrint()

@@ -3,12 +3,14 @@
 import csv
 import io
 import json
+import os
+import time
 from typing import Any
 
+import requests
 from alive_progress import alive_bar  # type: ignore
-
 from aod_entry import AodEntry
-from const import pprint
+from const import NO_FETCH, pprint
 from downloader import Downloader
 from prettyprint import Platform, Status
 
@@ -218,14 +220,67 @@ def get_geckyzz_mappings() -> list[dict[str, Any]]:
     :return: Geckyzz mapping data
     :rtype: list[dict[str, Any]]
     """
-    ddump = Downloader(
-        url="https://geckyzz.my.id/api/mappings/animeapi.tsv",
-        file_name="geckyzz-map",
-        file_type="tsv",
-        platform=Platform.GECKYZZ,
-        ignore_headers=True,
-    )
-    tsv_content: str = ddump.dumper()
+    url = "https://geckyzz.my.id/api/mappings/animeapi.tsv"
+    cache_path = "database/raw/geckyzz-map.tsv"
+    tsv_content: str | None = None
+
+    if NO_FETCH:
+        pprint.print(
+            Platform.GECKYZZ,
+            Status.NOTICE,
+            "NO_FETCH is set, loading cached Geckyzz mappings",
+        )
+    else:
+        try:
+            # Plain requests: cloudscraper gets 403s from geckyzz.my.id in
+            # CI; log failures loudly instead of silently using stale cache.
+            headers = {
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/131.0.0.0 Safari/537.36"
+                ),
+                "Accept": "text/tab-separated-values, text/plain;q=0.9",
+            }
+            # Optional CI token header for edge allowlisting; inert when unset.
+            ci_token = os.environ.get("GECKYZZ_CI_TOKEN")
+            if ci_token:
+                headers["X-Geckyzz-CI-Token"] = ci_token
+            response = requests.get(url, headers=headers, timeout=30)
+            response.raise_for_status()
+            tsv_content = response.text
+            with open(cache_path, "w", encoding="utf-8") as cache_file:
+                cache_file.write(tsv_content)
+            pprint.print(
+                Platform.GECKYZZ,
+                Status.PASS,
+                "Geckyzz mappings downloaded successfully",
+            )
+        except Exception as err:  # noqa: BLE001
+            pprint.print(
+                Platform.GECKYZZ,
+                Status.ERR,
+                f"Geckyzz download failed: {err}",
+            )
+
+    if tsv_content is None:
+        try:
+            with open(cache_path, "r", encoding="utf-8") as cache_file:
+                tsv_content = cache_file.read()
+            age_days = (time.time() - os.path.getmtime(cache_path)) / 86400
+            pprint.print(
+                Platform.GECKYZZ,
+                Status.WARN,
+                f"Using cached Geckyzz mappings ({age_days:.1f} days old); "
+                "overrides may be stale",
+            )
+        except FileNotFoundError:
+            pprint.print(
+                Platform.GECKYZZ,
+                Status.ERR,
+                "No cached Geckyzz mappings available, skipping Geckyzz",
+            )
+            return []
     reader = csv.DictReader(io.StringIO(tsv_content), delimiter="\t")
     rows = list(reader)
     data: list[dict[str, Any]] = []

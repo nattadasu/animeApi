@@ -136,6 +136,7 @@ jobs:
         env:
           KAIZE_EMAIL: ${{ secrets.KAIZE_EMAIL }}
           KAIZE_PASSWORD: ${{ secrets.KAIZE_PASSWORD }}
+          GECKYZZ_CI_TOKEN: ${{ secrets.GECKYZZ_CI_TOKEN }}
         run: uv run python3 generator
 
       - name: Generate step summary

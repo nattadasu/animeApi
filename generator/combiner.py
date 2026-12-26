@@ -3,7 +3,6 @@
 from typing import Any
 
 from alive_progress import alive_bar  # type: ignore
-
 from const import pprint
 from prettyprint import Platform, Status
 
@@ -35,6 +34,14 @@ def combine_arm(
             arm_by_mal[mal_id] = arm_item
         if anilist_id is not None:
             arm_by_anilist[anilist_id] = arm_item
+
+    # IDs already claimed by other entries; ARM must not stamp duplicates.
+    existing_mals = {
+        item.get("myanimelist") for item in aod if item.get("myanimelist") is not None
+    }
+    existing_anilists = {
+        item.get("anilist") for item in aod if item.get("anilist") is not None
+    }
 
     with alive_bar(
         len(aod), title="Combining ARM data with AOD data", spinner=None
@@ -68,15 +75,31 @@ def combine_arm(
                 anilist_id = arm_item.get("anilist_id")
                 mal_id = arm_item.get("mal_id")
 
+                # Never claim a MAL/AniList ID another entry already has.
+                new_anilist = anilist
+                if (
+                    new_anilist is None
+                    and anilist_id is not None
+                    and anilist_id not in existing_anilists
+                ):
+                    new_anilist = anilist_id
+                    existing_anilists.add(new_anilist)
+                new_mal = myanimelist
+                if (
+                    new_mal is None
+                    and mal_id is not None
+                    and mal_id not in existing_mals
+                ):
+                    new_mal = mal_id
+                    existing_mals.add(new_mal)
+
                 item.update(
                     {
                         "shoboi": syoboi,
                         "annict": annict,
-                        "anilist": anilist if anilist is not None else anilist_id,
-                        "myanimelist": myanimelist
-                        if myanimelist is not None
-                        else mal_id,
-                        "shikimori": myanimelist if myanimelist is not None else mal_id,
+                        "anilist": new_anilist,
+                        "myanimelist": new_mal,
+                        "shikimori": new_mal,
                     }
                 )
                 linked += 1
@@ -499,15 +522,22 @@ def combine_geckyzz(
                 matched_item = aod_by_anidb[g_item["anidb"]]
             elif g_item.get("kitsu") and g_item["kitsu"] in aod_by_kitsu:
                 matched_item = aod_by_kitsu[g_item["kitsu"]]
-            elif g_item.get("title"):
+            elif g_item.get("title") and not any(
+                g_item.get(key) for key in ("myanimelist", "anilist", "anidb", "kitsu")
+            ):
+                # Title-only match only when the row has no IDs.
                 title_key = g_item["title"].lower().strip()
                 if title_key in aod_by_title:
                     matched_item = aod_by_title[title_key]
 
             if matched_item:
-                # Merge missing metadata keys
+                # Merge missing keys; never fill anidb (stale own-output TSV).
                 for key, val in g_item.items():
-                    if val is not None and matched_item.get(key) is None:
+                    if (
+                        key != "anidb"
+                        and val is not None
+                        and matched_item.get(key) is None
+                    ):
                         matched_item[key] = val
                 linked += 1
             else:

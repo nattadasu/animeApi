@@ -7,10 +7,9 @@ from typing import Any, Literal
 import cloudscraper  # type: ignore
 import zstandard as zstd
 from alive_progress import alive_bar
-from requests import Response
-
 from const import NO_FETCH
 from prettyprint import Platform, PrettyPrint, Status
+from requests import Response
 
 pprint = PrettyPrint()
 
@@ -182,15 +181,6 @@ class Downloader:
 
             stored = self._get_stored_metadata()
 
-            # Check ETag (preferred, most reliable)
-            # if metadata["etag"] and stored and stored.get("etag") == metadata["etag"]:
-            #     pprint.print(
-            #         self.platform,
-            #         Status.NOTICE,
-            #         f"Remote file unchanged (ETag match), using cached {self.file_name}.{self.file_type}",
-            #     )
-            #     return True
-
             # Check Last-Modified if no ETag
             if (
                 metadata["last-modified"]
@@ -204,8 +194,7 @@ class Downloader:
                 )
                 return True
 
-            # Fallback for GitHub releases: check Content-Length + Last-Modified combo
-            # (releases often update without changing size, so this is unreliable but better than nothing)
+            # Fallback: Content-Length + Last-Modified combo (unreliable, better than nothing)
             if (
                 metadata["content-length"]
                 and stored

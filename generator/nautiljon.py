@@ -10,11 +10,10 @@ from time import sleep
 import cloudscraper  # type: ignore
 from alive_progress import alive_bar  # type: ignore
 from bs4 import BeautifulSoup, Tag
-from requests import HTTPError, RequestException, Response
-from slugify import slugify
-
 from const import FORCE_FETCH_NAUTILJON, GITHUB_DISPATCH, NO_FETCH
 from prettyprint import Platform, PrettyPrint, Status
+from requests import HTTPError, RequestException, Response
+from slugify import slugify
 
 pprint = PrettyPrint()
 
