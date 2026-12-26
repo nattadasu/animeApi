@@ -63,12 +63,15 @@ paths:
                     example: 200
                   response_time:
                     type: string
+                    description: How long the API spent looking up data for this request, in seconds.
                     example: "0.000s"
                   request_time:
                     type: string
+                    description: Total time from when the request was received to when the response was ready, in seconds.
                     example: "0.000s"
                   request_epoch:
                     type: number
+                    description: The time the request was received, as seconds since January 1, 1970.
                     example: 1626682566.0
   /updated:
     get:

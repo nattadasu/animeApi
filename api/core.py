@@ -597,7 +597,7 @@ def finish_lookup(
                     {
                         "status": "OK",
                         "code": 200,
-                        "request_time": f"{round(end - (_runtime_start or start), 3)}s",
+                        "request_time": f"{round(end - plan.req_start, 3)}s",
                         "response_time": f"{round(end - start, 3)}s",
                         "request_epoch": plan.req_start,
                     },

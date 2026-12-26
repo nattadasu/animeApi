@@ -618,6 +618,10 @@ GET /heartbeat
 }
 ```
 
+- `response_time`: how long the API spent looking up data for this request, in seconds.
+- `request_time`: total time from when the request was received to when the response was ready, in seconds.
+- `request_epoch`: the time the request was received, as seconds since January 1, 1970.
+
 </details>
 
 ### Get updated date and time
