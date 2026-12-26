@@ -438,6 +438,24 @@ def get_entry_id_strings(sources):
     return id_strings
 
 
+def _has_conflicting_core_ids(entry1, entry2):
+    """
+    Check whether two entries carry different core IDs (AniDB/MAL/AniList).
+
+    Entries with conflicting core IDs are different anime even if they
+    share some other ID or a similar title; merging their sources would
+    glue them into one corrupted entry.
+    """
+    ids1 = extract_ids_from_sources(entry1.get("sources", []))
+    ids2 = extract_ids_from_sources(entry2.get("sources", []))
+    for key in ("anidb", "mal", "anilist"):
+        val1 = ids1.get(key)
+        val2 = ids2.get(key)
+        if val1 and val2 and val1 != val2:
+            return True
+    return False
+
+
 def _extract_platform_entry_id_and_source(
     sources: list[str], platform: str
 ) -> tuple[str | int | None, str | None]:
@@ -649,9 +667,8 @@ def dates_or_seasons_match(entry1, entry2):
             elif (prec1 in ("month", "day")) and (prec2 in ("month", "day")):
                 if dt1.year == dt2.year and dt1.month == dt2.month:
                     return True
-            elif prec1 == "year" or prec2 == "year":
-                if dt1.year == dt2.year:
-                    return True
+            elif (prec1 == "year" or prec2 == "year") and dt1.year == dt2.year:
+                return True
 
     # If one has season and the other has date, we can estimate season of the date and compare
     if has_season1 and has_date2:
@@ -807,7 +824,7 @@ def main():
             ) and dates_or_seasons_match(entry, existing):
                 matched = existing
                 break
-        if matched:
+        if matched and not _has_conflicting_core_ids(matched, entry):
             merge_entries(matched, entry)
         else:
             deduplicated_sideload_entries.append(entry)
@@ -952,7 +969,7 @@ def main():
                     matched_entry = entry
                     break
 
-        if matched_entry:
+        if matched_entry and not _has_conflicting_core_ids(matched_entry, new_entry):
             merge_entries(matched_entry, new_entry)
             for id_str in get_entry_id_strings(matched_entry["sources"]):
                 id_to_sideload_entry[id_str] = matched_entry
@@ -1048,7 +1065,7 @@ def main():
                     matched_entry = entry
                     break
 
-        if matched_entry:
+        if matched_entry and not _has_conflicting_core_ids(matched_entry, new_entry):
             merge_entries(matched_entry, new_entry)
             for id_str in get_entry_id_strings(matched_entry["sources"]):
                 id_to_sideload_entry[id_str] = matched_entry
@@ -1158,7 +1175,7 @@ def main():
                     matched_entry = entry
                     break
 
-        if matched_entry:
+        if matched_entry and not _has_conflicting_core_ids(matched_entry, new_entry):
             merge_entries(matched_entry, new_entry)
             for id_str in get_entry_id_strings(matched_entry["sources"]):
                 id_to_sideload_entry[id_str] = matched_entry
@@ -1278,7 +1295,7 @@ def main():
                     matched_entry = entry
                     break
 
-        if matched_entry:
+        if matched_entry and not _has_conflicting_core_ids(matched_entry, new_entry):
             merge_entries(matched_entry, new_entry)
             for id_str in get_entry_id_strings(matched_entry["sources"]):
                 id_to_sideload_entry[id_str] = matched_entry
@@ -1415,7 +1432,7 @@ def main():
                     matched_entry = entry
                     break
 
-        if matched_entry:
+        if matched_entry and not _has_conflicting_core_ids(matched_entry, new_entry):
             merge_entries(matched_entry, new_entry)
             for id_str in get_entry_id_strings(matched_entry["sources"]):
                 id_to_sideload_entry[id_str] = matched_entry
