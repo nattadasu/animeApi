@@ -132,6 +132,11 @@ class OtakOtaku:
             "animeplanet": apla,
             "anidb": anidb,
             "animenewsnetwork": ann,
+            # Preserve release metadata (English keys) for sequel-aware matching
+            "start_air": data.get("mulai_tayang"),
+            "premiere_year": data.get("tahun_perdana"),
+            "season": data.get("nm_musim"),
+            "type": data.get("nm_tipe_anime"),
         }
         return result
 
