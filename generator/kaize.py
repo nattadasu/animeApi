@@ -407,19 +407,31 @@ class Kaize:
                 return []
             anime_data.sort(key=lambda x: x["title"])  # type: ignore
             return anime_data
-        if not FORCE_FETCH_KAIZE and os.path.exists(file_path):
-            age_hours = (time.time() - os.path.getmtime(file_path)) / 3600
-            if age_hours < KAIZE_CACHE_MAX_AGE_HOURS:
-                pprint.print(
-                    Platform.KAIZE,
-                    Status.NOTICE,
-                    f"Kaize cache is {age_hours:.1f}h old "
-                    f"(<{KAIZE_CACHE_MAX_AGE_HOURS}h), loading local file",
-                )
-                with open(file_path, "r", encoding="utf-8") as file:
-                    anime_data = json.load(file)
-                anime_data.sort(key=lambda x: x["title"])  # type: ignore
-                return anime_data
+        # Freshness comes from a committed fetch timestamp, not file mtime
+        # (git checkout resets mtime, which would always look "fresh").
+        fetched_at_path = f"{file_path}.fetched_at"
+        age_hours: float | None = None
+        if os.path.exists(file_path) and os.path.exists(fetched_at_path):
+            try:
+                with open(fetched_at_path) as ts_file:
+                    age_hours = (time.time() - float(ts_file.read().strip())) / 3600
+            except (OSError, ValueError):
+                age_hours = None
+        if (
+            not FORCE_FETCH_KAIZE
+            and age_hours is not None
+            and age_hours < KAIZE_CACHE_MAX_AGE_HOURS
+        ):
+            pprint.print(
+                Platform.KAIZE,
+                Status.NOTICE,
+                f"Kaize cache is {age_hours:.1f}h old "
+                f"(<{KAIZE_CACHE_MAX_AGE_HOURS}h), loading local file",
+            )
+            with open(file_path, "r", encoding="utf-8") as file:
+                anime_data = json.load(file)
+            anime_data.sort(key=lambda x: x["title"])  # type: ignore
+            return anime_data
         try:
             if GITHUB_DISPATCH and not FORCE_FETCH_KAIZE:
                 raise ConnectionError(
@@ -434,6 +446,8 @@ class Kaize:
             with open(file_path, "w", encoding="utf-8") as file:
                 anime_data.sort(key=lambda x: x["title"])  # type: ignore
                 json.dump(anime_data, file)
+            with open(fetched_at_path, "w", encoding="utf-8") as ts_file:
+                ts_file.write(str(time.time()))
             pprint.print(
                 Platform.KAIZE,
                 Status.PASS,
