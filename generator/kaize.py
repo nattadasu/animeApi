@@ -389,8 +389,16 @@ class Kaize:
                 Status.NOTICE,
                 "NO_FETCH is set, loading local Kaize cache",
             )
-            with open(file_path, "r", encoding="utf-8") as file:
-                anime_data = json.load(file)
+            try:
+                with open(file_path, "r", encoding="utf-8") as file:
+                    anime_data = json.load(file)
+            except FileNotFoundError:
+                pprint.print(
+                    Platform.KAIZE,
+                    Status.ERR,
+                    "Local Kaize cache not found, skipping Kaize",
+                )
+                return []
             anime_data.sort(key=lambda x: x["title"])  # type: ignore
             return anime_data
         try:
@@ -428,8 +436,15 @@ class Kaize:
                 Status.WARN,
                 "Unable to get data, loading from local file",
             )
-            with open(file_path, "r", encoding="utf-8") as file:
-                anime_data = json.load(file)
+            try:
+                with open(file_path, "r", encoding="utf-8") as file:
+                    anime_data = json.load(file)
+            except FileNotFoundError:
+                pprint.print(
+                    Platform.KAIZE,
+                    Status.ERR,
+                    "Local Kaize cache not found, using partial data",
+                )
         anime_data.sort(key=lambda x: x["title"])  # type: ignore
         return anime_data
 

@@ -167,6 +167,7 @@ class OtakOtaku:
             if (
                 datetime.now(tz=UTC).day not in [1, 15]
                 and len(anime_list) > 0
+                and os.path.exists(latest_file_path)
                 and not FORCE_FETCH_OTAKOTAKU
             ):
                 with open(latest_file_path, "r", encoding="utf-8") as file:
@@ -224,8 +225,16 @@ class OtakOtaku:
                 Status.WARN,
                 "Using local file",
             )
-            with open(file_path, "r", encoding="utf-8") as file:
-                anime_list = json.load(file)
+            try:
+                with open(file_path, "r", encoding="utf-8") as file:
+                    anime_list = json.load(file)
+            except FileNotFoundError:
+                pprint.print(
+                    Platform.OTAKOTAKU,
+                    Status.ERR,
+                    "Local file not found, skipping OtakOtaku",
+                )
+                anime_list = []
         anime_list.sort(key=lambda x: x["title"])  # type: ignore
         return anime_list
 

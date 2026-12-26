@@ -150,8 +150,16 @@ class Nautiljon:
                 Status.NOTICE,
                 "NO_FETCH is set, loading local Nautiljon cache",
             )
-            with open(file_path, "r", encoding="utf-8") as f:
-                anime_data = json.load(f)
+            try:
+                with open(file_path, "r", encoding="utf-8") as f:
+                    anime_data = json.load(f)
+            except FileNotFoundError:
+                pprint.print(
+                    Platform.NAUTILJON,
+                    Status.ERR,
+                    "Local Nautiljon cache not found, skipping Nautiljon",
+                )
+                return []
             anime_data.sort(key=lambda x: x["title"])  # type: ignore
             return anime_data
         try:
@@ -225,7 +233,14 @@ class Nautiljon:
                 )
                 raise
             pprint.print(Platform.NAUTILJON, Status.ERR, "Using local file")
-            with open(file_path, "r", encoding="utf-8") as f:
-                anime_data = json.load(f)
+            try:
+                with open(file_path, "r", encoding="utf-8") as f:
+                    anime_data = json.load(f)
+            except FileNotFoundError:
+                pprint.print(
+                    Platform.NAUTILJON,
+                    Status.ERR,
+                    "Local file not found, using partial data",
+                )
         anime_data.sort(key=lambda x: x["title"])  # type: ignore
         return anime_data

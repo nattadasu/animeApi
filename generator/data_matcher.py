@@ -245,31 +245,25 @@ def fuzzy_match_with_id_check(
             if aod_item.get(key) is not None
         )
 
-        # Decision logic:
-        # 1. If this is the first match, use it
-        # 2. If ID count is significantly higher (2x or more), prefer it even if score is lower
-        # 3. If scores are close (within 5 points), prefer the one with more IDs
-        # 4. Otherwise, prefer higher score
-        if best_match is None:
-            best_match = aod_item
-            best_id_count = id_count
-            best_score = score
-        elif (
-            id_count >= best_id_count * ID_COUNT_MULTIPLIER_THRESHOLD
-            and best_id_count > 0
-        ):
-            # Significantly more IDs, prefer this match
-            best_match = aod_item
-            best_id_count = id_count
-            best_score = score
-        elif abs(score - best_score) <= SCORE_DIFFERENCE_THRESHOLD:
-            # Scores are close, prefer more IDs
-            if id_count > best_id_count:
-                best_match = aod_item
-                best_id_count = id_count
-                best_score = score
-        elif score > best_score:
-            # Better score wins
+        # Prefer: first match, then 2x IDs, then more IDs on close scores,
+        # else higher score. (Close-score branch must not fall through to
+        # the higher-score branch, hence the explicit diff>threshold term.)
+        take = (
+            best_match is None
+            or (
+                best_id_count > 0
+                and id_count >= best_id_count * ID_COUNT_MULTIPLIER_THRESHOLD
+            )
+            or (
+                abs(score - best_score) <= SCORE_DIFFERENCE_THRESHOLD
+                and id_count > best_id_count
+            )
+            or (
+                abs(score - best_score) > SCORE_DIFFERENCE_THRESHOLD
+                and score > best_score
+            )
+        )
+        if take:
             best_match = aod_item
             best_id_count = id_count
             best_score = score

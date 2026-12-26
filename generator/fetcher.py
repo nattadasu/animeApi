@@ -99,7 +99,15 @@ def get_notify_rensetsu() -> list[dict[str, Any]]:
         file_type="json",
         platform=Platform.SYSTEM,
     )
-    data: list[dict[str, Any]] = ddump.dumper()
+    try:
+        data: list[dict[str, Any]] = ddump.dumper()
+    except SystemExit:
+        pprint.print(
+            Platform.NOTIFY,
+            Status.ERR,
+            "Notify Rensetsu data unavailable, skipping Rensetsu lookup",
+        )
+        return []
     pprint.print(
         Platform.SYSTEM,
         Status.PASS,
@@ -121,7 +129,11 @@ def get_arm() -> list[dict[str, Any]]:
         file_type="json",
         platform=Platform.ARM,
     )
-    data: list[dict[str, Any]] = ddump.dumper()
+    try:
+        data: list[dict[str, Any]] = ddump.dumper()
+    except SystemExit:
+        pprint.print(Platform.ARM, Status.ERR, "ARM data unavailable, skipping ARM")
+        return []
     pprint.print(
         Platform.ARM,
         Status.PASS,
@@ -144,15 +156,22 @@ def get_anitrakt() -> list[dict[str, Any]]:
         file_type="json",
         platform=Platform.ANITRAKT,
     )
-    data_tv: list[dict[str, Any]] = ddump_tv.dumper()
-
     ddump_movie = Downloader(
         url=f"{base_url}movies_ex.json",
         file_name="anitrakt_movie",
         file_type="json",
         platform=Platform.ANITRAKT,
     )
-    data_movie: list[dict[str, Any]] = ddump_movie.dumper()
+    try:
+        data_tv: list[dict[str, Any]] = ddump_tv.dumper()
+        data_movie: list[dict[str, Any]] = ddump_movie.dumper()
+    except SystemExit:
+        pprint.print(
+            Platform.ANITRAKT,
+            Status.ERR,
+            "AniTrakt data unavailable, skipping AniTrakt",
+        )
+        return []
 
     # Merge TV and movie data
     data = data_tv + data_movie
@@ -181,8 +200,18 @@ def get_silveryasha() -> list[dict[str, Any]]:
         file_type="json",
         platform=Platform.SILVERYASHA,
     )
-    data_: dict[str, Any] = ddump.dumper()
-    data: list[dict[str, Any]] = data_["data"]
+    try:
+        data_: dict[str, Any] = ddump.dumper()
+    except SystemExit:
+        pprint.print(
+            Platform.SILVERYASHA,
+            Status.ERR,
+            "SilverYasha data unavailable, skipping SilverYasha",
+        )
+        return []
+    data: list[dict[str, Any]] = (
+        data_.get("data", []) if isinstance(data_, dict) else []
+    )
     pprint.print(
         Platform.SILVERYASHA,
         Status.PASS,
@@ -204,7 +233,13 @@ def get_fribb_animelists() -> list[dict[str, Any]]:
         file_type="json",
         platform=Platform.FRIBB,
     )
-    data: list[dict[str, Any]] = ddump.dumper()
+    try:
+        data: list[dict[str, Any]] = ddump.dumper()
+    except SystemExit:
+        pprint.print(
+            Platform.FRIBB, Status.ERR, "Fribb data unavailable, skipping Fribb"
+        )
+        return []
     pprint.print(
         Platform.FRIBB,
         Status.PASS,
@@ -468,6 +503,19 @@ def merge_notify_with_aod(
         "Starting notify.moe merge process",
     )
 
+    # ID fields used as notify.moe lookup keys (2025-52 snapshot).
+    id_fields = [
+        "anidb",
+        "anilist",
+        "animenewsnetwork",
+        "animeplanet",
+        "anisearch",
+        "kitsu",
+        "livechart",
+        "myanimelist",
+        "simkl",
+    ]
+
     # Step 1: Extract notify IDs from 2025-52 snapshot (if available)
     notify_lookup_from_old: dict[tuple[str, Any], str] = {}
 
@@ -492,17 +540,7 @@ def merge_notify_with_aod(
                 notify_id = entry.get("notify")
                 if notify_id:
                     # Create lookups for all available IDs
-                    for id_type in [
-                        "anidb",
-                        "anilist",
-                        "animenewsnetwork",
-                        "animeplanet",
-                        "anisearch",
-                        "kitsu",
-                        "livechart",
-                        "myanimelist",
-                        "simkl",
-                    ]:
+                    for id_type in id_fields:
                         id_value = entry.get(id_type)
                         if id_value:
                             notify_lookup_from_old[(id_type, id_value)] = notify_id
@@ -540,22 +578,12 @@ def merge_notify_with_aod(
 
             if notify_id:
                 # Extract IDs from mappings
-                if "anidb" in mappings:
-                    notify_lookup_from_rensetsu[("anidb", mappings["anidb"])] = (
-                        notify_id
-                    )
-                if "anilist" in mappings:
-                    notify_lookup_from_rensetsu[("anilist", mappings["anilist"])] = (
-                        notify_id
-                    )
-                if "kitsu" in mappings and isinstance(mappings["kitsu"], dict):
-                    kitsu_id = mappings["kitsu"].get("id")
-                    if kitsu_id:
-                        notify_lookup_from_rensetsu[("kitsu", kitsu_id)] = notify_id
-                if "myanimelist" in mappings:
-                    notify_lookup_from_rensetsu[
-                        ("myanimelist", mappings["myanimelist"])
-                    ] = notify_id
+                for key in ("anidb", "anilist", "myanimelist"):
+                    if key in mappings:
+                        notify_lookup_from_rensetsu[(key, mappings[key])] = notify_id
+                kitsu = mappings.get("kitsu")
+                if isinstance(kitsu, dict) and kitsu.get("id"):
+                    notify_lookup_from_rensetsu[("kitsu", kitsu["id"])] = notify_id
             bar()
 
     pprint.print(
@@ -583,17 +611,7 @@ def merge_notify_with_aod(
             # Try to find notify ID from 2025-52 snapshot first
             notify_id = None
 
-            for id_type in [
-                "anidb",
-                "anilist",
-                "animenewsnetwork",
-                "animeplanet",
-                "anisearch",
-                "kitsu",
-                "livechart",
-                "myanimelist",
-                "simkl",
-            ]:
+            for id_type in id_fields:
                 id_value = entry.get(id_type)
                 if id_value:
                     lookup_key = (id_type, id_value)

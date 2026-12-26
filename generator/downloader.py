@@ -132,30 +132,6 @@ class Downloader:
         except OSError:
             pass  # Non-critical, silently ignore
 
-    def _get_stored_etag(self) -> str | None:
-        """
-        Load previously stored ETag if available.
-
-        :return: ETag string or None if not found
-        """
-        try:
-            with open(f"database/raw/{self.file_name}.etag", "r") as f:
-                return f.read().strip()
-        except FileNotFoundError:
-            return None
-
-    def _save_etag(self, etag: str) -> None:
-        """
-        Save ETag to file for future comparisons.
-
-        :param etag: ETag to save
-        """
-        try:
-            with open(f"database/raw/{self.file_name}.etag", "w") as f:
-                f.write(etag)
-        except OSError:
-            pass  # Non-critical, silently ignore
-
     def _check_remote_unchanged(self) -> bool:
         """
         Check if remote file is unchanged using ETag, Last-Modified, or Content-Length.
@@ -181,7 +157,7 @@ class Downloader:
 
             stored = self._get_stored_metadata()
 
-            # Check Last-Modified if no ETag
+            # Unchanged if Last-Modified matches stored value.
             if (
                 metadata["last-modified"]
                 and stored
@@ -191,21 +167,6 @@ class Downloader:
                     self.platform,
                     Status.NOTICE,
                     f"Remote file unchanged (Last-Modified match), using cached {self.file_name}.{self.file_type}",
-                )
-                return True
-
-            # Fallback: Content-Length + Last-Modified combo (unreliable, better than nothing)
-            if (
-                metadata["content-length"]
-                and stored
-                and stored.get("content-length") == metadata["content-length"]
-                and metadata["last-modified"]
-                and stored.get("last-modified") == metadata["last-modified"]
-            ):
-                pprint.print(
-                    self.platform,
-                    Status.NOTICE,
-                    f"Remote file unchanged (Content-Length + Last-Modified match), using cached {self.file_name}.{self.file_type}",
                 )
                 return True
 
@@ -316,18 +277,6 @@ class Downloader:
                 return f.read().strip()
         except FileNotFoundError:
             return None
-
-    def _save_hash(self, data_hash: str) -> None:
-        """
-        Save hash to file for future comparisons.
-
-        :param data_hash: Hash to save
-        """
-        try:
-            with open(f"database/raw/{self.file_name}.hash", "w") as f:
-                f.write(data_hash)
-        except OSError:
-            pass  # Non-critical, silently ignore
 
     def dumper(self) -> Any:
         """
@@ -492,11 +441,15 @@ class Downloader:
                     encoding="utf-8",
                 ) as file:
                     return file.read()
-        # file not found
         except FileNotFoundError:
-            pprint.print(
-                self.platform,
-                Status.ERR,
-                "Failed to load data, please download the data first, or check your internet connection",
+            cache_path = (
+                f"database/raw/{self.file_name}.json"
+                if self.file_type in ("json", "zst")
+                else f"database/raw/{self.file_name}.{self.file_type}"
             )
-            raise SystemExit
+            message = (
+                f"Missing required cache file: {cache_path} "
+                "(download failed and no local cache available)"
+            )
+            pprint.print(self.platform, Status.ERR, message)
+            raise SystemExit(message)

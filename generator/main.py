@@ -141,6 +141,18 @@ def main() -> None:
                 Status.WARN,
                 f"Sideload file {sideload_path} not found, skipping future seasons",
             )
+        except (
+            json.JSONDecodeError,
+            KeyError,
+            TypeError,
+            ValueError,
+            AttributeError,
+        ) as err:
+            pprint.print(
+                Platform.SYSTEM,
+                Status.WARN,
+                f"Sideload file {sideload_path} malformed ({err}), skipping future seasons",
+            )
 
         aod_arr = simplify_aod_data(aod)
         run_metrics["stages"]["fetch_aod"] = time() - stage_start
