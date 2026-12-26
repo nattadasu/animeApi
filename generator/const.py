@@ -17,24 +17,18 @@ GITHUB_DISPATCH = os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch"
 """Whether the script is running from GitHub Actions workflow_dispatch event"""
 
 FORCE_FETCH_HIKKA = os.getenv("FORCE_FETCH_HIKKA", "").lower() in ("true", "1", "yes")
-"""Force a live Hikka API fetch regardless of the scheduled day gate"""
-
-FORCE_FETCH_NAUTILJON = os.getenv("FORCE_FETCH_NAUTILJON", "").lower() in (
-    "true",
-    "1",
-    "yes",
-)
-"""Force a live Nautiljon scrape regardless of the scheduled day gate"""
+"""Force a live Hikka fetch (day-gate bypass); cache fallback on error"""
 
 FORCE_FETCH_KAIZE = os.getenv("FORCE_FETCH_KAIZE", "").lower() in ("true", "1", "yes")
-"""Force a live Kaize scrape instead of falling back to the cached local file"""
+"""Force a live Kaize scrape; cache fallback on error"""
+
 
 FORCE_FETCH_OTAKOTAKU = os.getenv("FORCE_FETCH_OTAKOTAKU", "").lower() in (
     "true",
     "1",
     "yes",
 )
-"""Force a full OtakOtaku re-fetch from ID 1 regardless of the scheduled day gate"""
+"""Force a full OtakOtaku re-fetch from ID 1; cache fallback on error"""
 
 NO_FETCH = os.getenv("NO_FETCH", "").lower() in ("true", "1", "yes")
 """Skip all network fetching and load only from local cache files"""

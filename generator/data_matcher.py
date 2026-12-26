@@ -3,7 +3,7 @@
 """
 DataMatcher class for linking external platform data to MyAnimeList IDs.
 Encapsulates common linking patterns (slug matching, fuzzy matching, manual mappings).
-Reduces code duplication across Kaize, Nautiljon, SilverYasha, OtakOtaku platforms.
+Reduces code duplication across Kaize, SilverYasha, OtakOtaku platforms.
 """
 
 import json
@@ -273,7 +273,7 @@ def fuzzy_match_with_id_check(
 
 class DataMatcher:
     """
-    Matches external platform data (Kaize, Nautiljon, SilverYasha, OtakOtaku)
+    Matches external platform data (Kaize, SilverYasha, OtakOtaku)
     to MyAnimeList IDs using slug matching, fuzzy matching, and manual mappings.
     """
 
@@ -291,13 +291,13 @@ class DataMatcher:
         """
         Initialize matcher for a platform.
 
-        :param platform_name: Name for logging (kaize, nautiljon, etc)
+        :param platform_name: Name for logging (kaize, silveryasha, etc)
         :param platform: Platform enum for logging
         :param external_data: Data from external platform
         :param aod_data: Anime-offline-database reference data
         :param id_field: Field name storing platform ID (e.g., "kaize_id", "entry_id")
         :param slug_or_title_field: Field to use for slug generation
-        :param has_slug: Whether this platform has a slug field (True for kaize/nautiljon)
+        :param has_slug: Whether this platform has a slug field (True for kaize)
         :param update_func: Custom function to update AOD item with external data
         """
         self.platform_name = platform_name
@@ -625,7 +625,7 @@ class DataMatcher:
         GENERIC: Merge with old AOD data to preserve historical mappings.
         Adds items from old AOD if they have MAL ID not in current AOD.
         This prevents data loss when anime entries are removed/renamed.
-        Applies to all platforms: Kaize, Nautiljon, SilverYasha, OtakOtaku.
+        Applies to all platforms: Kaize, SilverYasha, OtakOtaku.
 
         :param old_aod_data: AOD data from previous generation
         :return: self for chaining

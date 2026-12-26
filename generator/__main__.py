@@ -15,7 +15,6 @@ Each flag can also be set via the corresponding environment variable
 (true/1/yes are all accepted):
 
   FORCE_FETCH_HIKKA       --force-fetch-hikka
-  FORCE_FETCH_NAUTILJON   --force-fetch-nautiljon
   FORCE_FETCH_KAIZE       --force-fetch-kaize
   FORCE_FETCH_OTAKOTAKU   --force-fetch-otakotaku
   NO_FETCH                --no-fetch
@@ -27,7 +26,7 @@ the feature is enabled.
 Examples:
   uv run python3 generator
   uv run python3 generator --force-fetch-hikka --force-dump
-  uv run python3 generator --force-fetch-kaize --force-fetch-nautiljon
+  uv run python3 generator --force-fetch-kaize
         """,
     )
 
@@ -37,12 +36,6 @@ Examples:
         action="store_true",
         default=False,
         help="Bypass the day-3/17 gate and fetch Hikka data live",
-    )
-    fetch_group.add_argument(
-        "--force-fetch-nautiljon",
-        action="store_true",
-        default=False,
-        help="Bypass the day-2/16 gate and scrape Nautiljon live",
     )
     fetch_group.add_argument(
         "--force-fetch-kaize",
@@ -78,7 +71,6 @@ def _apply_args_to_env(args: argparse.Namespace) -> None:
     """Merge parsed CLI flags into os.environ so const.py picks them up."""
     flag_map = {
         "force_fetch_hikka": "FORCE_FETCH_HIKKA",
-        "force_fetch_nautiljon": "FORCE_FETCH_NAUTILJON",
         "force_fetch_kaize": "FORCE_FETCH_KAIZE",
         "force_fetch_otakotaku": "FORCE_FETCH_OTAKOTAKU",
         "no_fetch": "NO_FETCH",

@@ -21,7 +21,6 @@ from const import (
 )
 from converter import (
     link_kaize_to_mal,
-    link_nautiljon_to_mal,
     link_otakotaku_to_mal,
     link_silveryasha_to_mal,
 )
@@ -35,13 +34,13 @@ from fetcher import (
     get_geckyzz_mappings,
     get_notify_rensetsu,
     merge_notify_with_aod,
+    restore_nautiljon_safe,
     restore_notify_safe,
     simplify_aod_data,
     simplify_silveryasha_data,
 )
 from hikka import Hikka
 from kaize import Kaize
-from nautiljon import Nautiljon
 from otakotaku import OtakOtaku
 from prettyprint import Platform, Status
 from utils import check_git_any_changes, proc_stop, validate_json_files
@@ -182,7 +181,6 @@ def main() -> None:
             email=KAIZE_EMAIL,
             password=KAIZE_PASSWORD,
         ).get_anime()
-        nau = Nautiljon().get_animes()
         hka = Hikka().get_animes()
         geckyzz = get_geckyzz_mappings()
         validate_json_files()
@@ -198,12 +196,6 @@ def main() -> None:
             "Linking Kaize slug to MyAnimeList ID by fuzzy matching",
         )
         aod_arr = link_kaize_to_mal(kza, aod_arr)
-        pprint.print(
-            Platform.NAUTILJON,
-            Status.BUILD,
-            "Linking Nautiljon slug to MyAnimeList ID by fuzzy matching",
-        )
-        aod_arr = link_nautiljon_to_mal(nau, aod_arr)
         pprint.print(
             Platform.OTAKOTAKU, Status.BUILD, "Linking Otak Otaku ID to MyAnimeList ID"
         )
@@ -285,6 +277,9 @@ def main() -> None:
 
         # Restore notify.moe mappings from previous database with confidence scoring
         final_arr = restore_notify_safe(final_arr)
+
+        # Restore nautiljon mappings from previous database (worktree or git history)
+        final_arr = restore_nautiljon_safe(final_arr)
         run_metrics["stages"]["finalize"] = time() - stage_start
 
         stage_start = time()

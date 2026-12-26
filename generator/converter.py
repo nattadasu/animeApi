@@ -40,38 +40,6 @@ def link_kaize_to_mal(
     )
 
 
-def link_nautiljon_to_mal(
-    nautiljon: list[dict[str, Any]], aod: list[dict[str, Any]]
-) -> list[dict[str, Any]]:
-    """
-    Link Nautiljon ID to MyAnimeList ID using DataMatcher.
-    Refactored version: 300 lines → 15 lines
-    """
-    matcher = DataMatcher(
-        "nautiljon",
-        Platform.NAUTILJON,
-        nautiljon,
-        aod,
-        id_field="entry_id",
-        slug_or_title_field="slug",
-        has_slug=True,
-        update_func=lambda aod_item, ext_item: aod_item.update(
-            {
-                "nautiljon": ext_item.get("slug"),
-                "nautiljon_id": ext_item.get("entry_id"),
-            }
-        ),
-    )
-    return (
-        matcher.link_by_title()
-        .link_by_slug()
-        .link_by_fuzzy(threshold=90)
-        .apply_manual_mappings("database/raw/nautiljon_manual.json")
-        .reintroduce_old_items(aod)
-        .finalize()
-    )
-
-
 def normalize_otakotaku_season(title: str) -> str:
     """Convert 'Season 2' to '2nd Season', etc."""
     replace_dict = {

@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import os
+import subprocess
 import time
 from typing import Any
 
@@ -644,6 +645,123 @@ def merge_notify_with_aod(
     )
 
     return aod_latest
+
+
+def _int_or_none(value: Any) -> int | None:
+    try:
+        return int(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _nautiljon_pair(row: dict[str, Any]) -> tuple[str | None, int | None] | None:
+    """Extract the (slug, id) nautiljon pair from a previous-database row."""
+    slug = row.get("nautiljon") or None
+    entry_id = _int_or_none(row.get("nautiljon_id"))
+    if slug is None and entry_id is None:
+        return None
+    return (str(slug) if slug is not None else None, entry_id)
+
+
+def _load_previous_nautiljon_source() -> tuple[str, list[dict[str, Any]]] | None:
+    """Load previous animeapi rows: worktree first, else newest git commit with a TSV."""
+    for candidate in ("database/animeapi.json", "database/animeapi.tsv"):
+        try:
+            with open(candidate, encoding="utf-8") as file:
+                text = file.read()
+            rows = (
+                json.loads(text)
+                if candidate.endswith(".json")
+                else list(csv.DictReader(io.StringIO(text), delimiter="\t"))
+            )
+        except (OSError, json.JSONDecodeError, csv.Error):
+            continue
+        if isinstance(rows, list) and any(_nautiljon_pair(r) for r in rows):
+            return candidate, rows
+
+    try:
+        log = subprocess.run(
+            [
+                "git",
+                "log",
+                "--format=%H",
+                "--",
+                "database/animeapi.tsv",
+                "api/animeapi.tsv",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    for sha in log.stdout.splitlines()[:20]:
+        sha = sha.strip()
+        if not sha:
+            continue
+        for path in ("database/animeapi.tsv", "api/animeapi.tsv"):
+            show = subprocess.run(
+                ["git", "show", f"{sha}:{path}"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            if show.returncode != 0 or not show.stdout:
+                continue
+            rows = list(csv.DictReader(io.StringIO(show.stdout), delimiter="\t"))
+            if any(_nautiljon_pair(r) for r in rows):
+                return f"{path}@{sha[:12]}", rows
+    return None
+
+
+def restore_nautiljon_safe(
+    new_data: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Restore nautiljon fields from previous animeapi (worktree, else git history)."""
+    source = _load_previous_nautiljon_source()
+    if source is None:
+        pprint.print(
+            Platform.SYSTEM,
+            Status.WARN,
+            "No previous animeapi found, nautiljon fields nullified",
+        )
+        return new_data
+    source_desc, old_rows = source
+
+    by_mal: dict[int, tuple[str | None, int | None]] = {}
+    by_anidb: dict[int, tuple[str | None, int | None]] = {}
+    for row in old_rows:
+        pair = _nautiljon_pair(row)
+        if pair is None:
+            continue
+        for key, lookup in (("myanimelist", by_mal), ("anidb", by_anidb)):
+            if (id_value := _int_or_none(row.get(key))) is not None:
+                lookup.setdefault(id_value, pair)
+
+    restored = 0
+    with alive_bar(
+        len(new_data),
+        title="Restoring nautiljon mappings from previous database",
+        spinner=None,
+    ) as bar:  # type: ignore
+        for entry in new_data:
+            if entry.get("nautiljon") is None and entry.get("nautiljon_id") is None:
+                pair = by_mal.get(entry.get("myanimelist")) or by_anidb.get(
+                    entry.get("anidb")
+                )
+                if pair is not None:
+                    entry["nautiljon"], entry["nautiljon_id"] = pair
+                    restored += 1
+            bar()
+
+    pprint.print(
+        Platform.SYSTEM,
+        Status.PASS,
+        f"Restored {restored} nautiljon mappings from {source_desc}",
+    )
+    return new_data
 
 
 def restore_notify_safe(
