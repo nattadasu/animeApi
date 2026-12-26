@@ -141,11 +141,12 @@ def fetch_livechart_season_ids(season, year=None):
             return []
 
         soup = BeautifulSoup(resp.text, "html.parser")
-        articles = soup.find_all("article", class_="anime")
+        # Key on data-anime-id: card class names change with redesigns.
+        articles = soup.find_all("article", attrs={"data-anime-id": True})
         ids = []
         for a in articles:
             anime_id = a.get("data-anime-id")
-            if anime_id:
+            if anime_id and anime_id not in ids:
                 ids.append(anime_id)
         pprint.print(
             Platform.LIVECHART,
@@ -184,7 +185,7 @@ def fetch_livechart_details(ids):
             fields.append(f"""
             anime_{anime_id}: singleAnime(id: "{anime_id}") {{
               databaseId
-              romajiTitle
+              romajiTitle: romanizedNativeTitle
               englishTitle
               nativeTitle
               alternativeTitles
@@ -208,7 +209,14 @@ def fetch_livechart_details(ids):
                 url, headers=headers, json={"query": query}, timeout=20
             )
             if resp.status_code == 200:
-                data = resp.json().get("data", {})
+                payload = resp.json()
+                if payload.get("errors"):
+                    pprint.print(
+                        Platform.LIVECHART,
+                        Status.FAIL,
+                        f"  GraphQL errors: {payload['errors'][0].get('message')}",
+                    )
+                data = payload.get("data") or {}
                 for key, val in data.items():
                     if val:
                         real_id = key.split("_")[1]
@@ -920,6 +928,7 @@ def main():
 
         status_map = {
             "FINISHED": "FINISHED",
+            "RELEASE_FINISHED": "FINISHED",
             "RELEASING": "ONGOING",
             "NOT_YET_RELEASED": "UPCOMING",
         }
