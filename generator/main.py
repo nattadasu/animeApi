@@ -24,7 +24,7 @@ from converter import (
     link_otakotaku_to_mal,
     link_silveryasha_to_mal,
 )
-from dumper import update_attribution, update_markdown
+from dumper import normalize_data_for_output, update_attribution, update_markdown
 from fetcher import (
     get_anime_offline_database,
     get_anime_offline_database_2025_52,
@@ -257,8 +257,11 @@ def _finalize_output(aod_arr: list[dict[str, Any]], metrics: PipelineMetrics) ->
     final_arr = restore_notify_safe(final_arr)
     final_arr = restore_nautiljon_safe(final_arr)
 
+    # Strip internal provenance (type/animeSeason) before writing public JSON;
+    # update_attribution() below still receives it in memory for dedupe checks
+    # and rewrites the file from normalize_data_for_output().
     with open("database/animeapi.json", "w", encoding="utf-8") as file:
-        json.dump(final_arr, file)
+        json.dump(normalize_data_for_output(final_arr), file)
     metrics.stage("write_output")
 
     attr = update_attribution(final_arr, attribution)
@@ -315,6 +318,14 @@ def _fix_missing_keys(aod_arr: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "trakt_slug": item.get("trakt_slug", None),
                 "trakt_type": item.get("trakt_type", None),
             }
+            # Preserve AOD provenance in memory for dedupe checks. These
+            # internal fields are stripped by normalize_data_for_output()
+            # before any public JSON/TSV is written.
+            if item.get("type"):
+                data["type"] = item["type"]
+            anime_season = item.get("animeSeason")
+            if isinstance(anime_season, dict) and anime_season:
+                data["animeSeason"] = dict(anime_season)
             final_arr.append(data)
             bar()
     return final_arr

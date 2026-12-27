@@ -4,6 +4,21 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 
+def _known_type(value: str | None) -> str | None:
+    """Upper-case a type/season value, treating AOD sentinels as missing."""
+    if not value or value.upper() in {"UNKNOWN", "UNDEFINED"}:
+        return None
+    return value.upper()
+
+
+def _first_known(*values: Any) -> Any:
+    """First value that is not missing/UNKNOWN/UNDEFINED, else the first."""
+    for value in values:
+        if value is not None and value != "" and _known_type(str(value)) is not None:
+            return value
+    return values[0] if values else None
+
+
 @dataclass
 class AodEntry:
     """
@@ -49,48 +64,38 @@ class AodEntry:
 
     def is_date_compatible(self, other: "AodEntry") -> bool:
         """
-        Sanity check: two same-titled entries with no overlapping IDs should
-        only be merged if their release dates and title formats are compatible.
+        Whether two same-title entries may be one work.
 
-        Rules:
-        - Title format (type) must match exactly when both are known
-          (e.g. TV vs OVA vs MOVIE are different anime).
-        - If both entries have a year, the years MUST be equal.
-        - If both entries have a season, the months must be within
-          DATE_TOLERANCE_MONTHS of each other.
-        - Missing date/type info is treated as "unknown" and does not block a merge.
-
-        :param other: Another AodEntry to compare with
-        :return: True if dates and type are compatible (or unknown), False otherwise
+        Known types must match (except TV+ONA at the exact same
+        year/season), known years must be equal, and known seasons must
+        be within tolerance. Missing/UNKNOWN metadata never blocks.
         """
-        # Title format must match exactly when both are known
-        if (
-            self.anime_type is not None
-            and other.anime_type is not None
-            and self.anime_type != other.anime_type
-        ):
-            return False
+        self_type, other_type = (
+            _known_type(self.anime_type),
+            _known_type(other.anime_type),
+        )
+        self_month = self.SEASON_TO_MONTH.get(_known_type(self.anime_season) or "")
+        other_month = self.SEASON_TO_MONTH.get(_known_type(other.anime_season) or "")
 
-        # Year must match exactly when both are known
+        if self_type is not None and other_type is not None and self_type != other_type:
+            return (
+                {self_type, other_type} == {"TV", "ONA"}
+                and self.anime_year is not None
+                and self.anime_year == other.anime_year
+                and self_month is not None
+                and self_month == other_month
+            )
         if (
             self.anime_year is not None
             and other.anime_year is not None
             and self.anime_year != other.anime_year
         ):
             return False
-
-        # Season/month must be within tolerance when both are known
-        if self.anime_season is not None and other.anime_season is not None:
-            self_month = self.SEASON_TO_MONTH.get(self.anime_season.upper())
-            other_month = self.SEASON_TO_MONTH.get(other.anime_season.upper())
-            if (
-                self_month is not None
-                and other_month is not None
-                and abs(self_month - other_month) > self.DATE_TOLERANCE_MONTHS
-            ):
-                return False
-
-        return True
+        return (
+            self_month is None
+            or other_month is None
+            or abs(self_month - other_month) <= self.DATE_TOLERANCE_MONTHS
+        )
 
     def _extract_ids_from_sources(self):
         """
@@ -190,12 +195,9 @@ class AodEntry:
         )
 
     def to_simplified_dict(self) -> dict[str, Any]:
-        """
-        Convert to simplified format used in the rest of the code
-
-        :return: Dictionary with simplified structure
-        """
-        return {
+        """Simplified dict; keeps type/animeSeason as internal provenance
+        for later merge checks (stripped before public output)."""
+        result: dict[str, Any] = {
             "title": self.title,
             "anidb": self.anidb,
             "anilist": self.anilist,
@@ -211,59 +213,56 @@ class AodEntry:
             "annict": self.annict,
             "shoboi": self.shoboi,
         }
+        if self.anime_type:
+            result["type"] = self.anime_type
+        if self.anime_season is not None or self.anime_year is not None:
+            season: dict[str, Any] = {}
+            if self.anime_season is not None:
+                season["season"] = self.anime_season
+            if self.anime_year is not None:
+                season["year"] = self.anime_year
+            result["animeSeason"] = season
+        return result
 
 
 def merge_aod_entries_if_compatible(
     entry1: AodEntry, entry2: AodEntry
 ) -> AodEntry | None:
     """
-    Merge two AOD entries if they represent different anime (no overlapping IDs).
+    Merge two disjoint same-title AOD fragments into one entry.
 
-    The function checks if entries have overlapping IDs:
-    - If they have overlapping IDs: They are the SAME anime and should NOT be merged.
-      Returns None to indicate incompatibility.
-    - If they have NO overlapping IDs: They are DIFFERENT anime and CAN be merged.
-      Returns a merged entry combining all IDs from both.
-
-    This is used during AOD data parsing to handle duplicate titles that
-    represent different anime (e.g., "Everyday Host" with different IDs).
-
-    :param entry1: First AodEntry
-    :param entry2: Second AodEntry
-    :return: Merged AodEntry if compatible (no overlapping IDs), None otherwise
+    Returns None when IDs overlap or type/date metadata is incompatible.
+    The merged entry keeps the first known type/season/year so later
+    same-title records are still checked against real provenance.
     """
     if entry1.has_overlapping_ids(entry2):
-        # Entries have overlapping IDs, they're the same anime
-        # Return None to indicate they should NOT be merged
         return None
-
-    # Sanity check: entries with no overlapping IDs but the same title
-    # should only be merged if their release dates are compatible.
-    # Prevents merging two different anime that happen to share a title
-    # (e.g., "Vampire" 1968 TV vs "Vampire" 2011 OVA).
     if not entry1.is_date_compatible(entry2):
         return None
 
-    # Merge by combining all IDs
     merged = AodEntry(
-        title=entry1.title, sources=list(set(entry1.sources + entry2.sources))
+        title=entry1.title,
+        sources=list(set(entry1.sources + entry2.sources)),
+        anime_season=_first_known(entry1.anime_season, entry2.anime_season),
+        anime_year=(
+            entry1.anime_year if entry1.anime_year is not None else entry2.anime_year
+        ),
+        anime_type=_first_known(entry1.anime_type, entry2.anime_type),
     )
-
-    # Manually set IDs from both entries
-    merged.anidb = entry1.anidb or entry2.anidb
-    merged.anilist = entry1.anilist or entry2.anilist
-    merged.animenewsnetwork = entry1.animenewsnetwork or entry2.animenewsnetwork
-    merged.animeplanet = entry1.animeplanet or entry2.animeplanet
-    merged.anisearch = entry1.anisearch or entry2.anisearch
-    merged.kitsu = entry1.kitsu or entry2.kitsu
-    merged.livechart = entry1.livechart or entry2.livechart
-    merged.myanimelist = entry1.myanimelist or entry2.myanimelist
-    merged.notify = entry1.notify or entry2.notify
-    merged.simkl = entry1.simkl or entry2.simkl
-    merged.annict = entry1.annict or entry2.annict
-    merged.shoboi = entry1.shoboi or entry2.shoboi
-
-    # Rebuild id_set with the new IDs
+    for attr in (
+        "anidb",
+        "anilist",
+        "animenewsnetwork",
+        "animeplanet",
+        "anisearch",
+        "kitsu",
+        "livechart",
+        "myanimelist",
+        "notify",
+        "simkl",
+        "annict",
+        "shoboi",
+    ):
+        setattr(merged, attr, getattr(entry1, attr) or getattr(entry2, attr))
     merged.populate_id_set()
-
     return merged

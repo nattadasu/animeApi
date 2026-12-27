@@ -4,6 +4,7 @@ import csv
 import json
 import pickle
 import re
+import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -114,21 +115,150 @@ def _normalize_typed_value(key: str, value: Any) -> Any:
 
 
 def normalize_data_for_output(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Normalize output data before JSON/TSV serialization."""
+    """Public output rows: TSV columns only (internal provenance stripped)."""
     normalized: list[dict[str, Any]] = []
     for item in data:
         normalized.append(
-            {key: _normalize_typed_value(key, value) for key, value in item.items()}
+            {key: _normalize_typed_value(key, item.get(key)) for key in TSV_DTYPES}
         )
     normalized.sort(key=lambda item: str(item.get("title") or "").casefold())
     return normalized
 
 
-def _can_merge(a: dict[str, Any], b: dict[str, Any]) -> bool:
-    """Check if two entries can be merged.
+SEASON_START_MONTH: dict[str, int] = {
+    "WINTER": 1,
+    "SPRING": 4,
+    "SUMMER": 7,
+    "FALL": 10,
+}
 
-    Returns True if no dedup-eligible platform column has conflicting
-    (different non-null) values.
+
+def _known_metadata_text(value: Any) -> str | None:
+    """Return an upper-case metadata value, treating AOD sentinels as missing."""
+    if value is None or value == "":
+        return None
+    text = str(value).upper()
+    if text in {"UNKNOWN", "UNDEFINED"}:
+        return None
+    return text
+
+
+def _entry_type(entry: dict[str, Any]) -> str | None:
+    return _known_metadata_text(entry.get("type"))
+
+
+def _entry_season_year(entry: dict[str, Any]) -> tuple[int | None, int | None]:
+    """Return (year, season-start-month) from internal AOD provenance fields."""
+    season_data = entry.get("animeSeason")
+    if not isinstance(season_data, dict):
+        season_data = {}
+    try:
+        year_int = (
+            int(season_data["year"]) if season_data.get("year") is not None else None
+        )
+    except (TypeError, ValueError):
+        year_int = None
+    month = SEASON_START_MONTH.get(
+        _known_metadata_text(season_data.get("season")) or ""
+    )
+    return year_int, month
+
+
+def _has_shared_id(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Return True when both entries carry the exact same eligible provider ID."""
+    for col in PLATFORM_COLUMNS:
+        if col in DEDUP_EXCLUDED_PLATFORMS:
+            continue
+        va = a.get(col)
+        vb = b.get(col)
+        if va is None or va == "" or vb is None or vb == "":
+            continue
+        if str(va) == str(vb):
+            return True
+    return False
+
+
+def _title_key(title: Any) -> str:
+    """Grouping key: case/diacritic/punctuation-insensitive title.
+
+    ``Sotsugyō`` and ``Sotsugyou`` group together. Grouping alone never
+    merges; `_can_merge` still requires identity evidence.
+    """
+    text = unicodedata.normalize("NFKD", str(title or ""))
+    text = text.encode("ascii", "ignore").decode("ascii").lower()
+    # Fold common long-vowel romanizations: ō (→o) vs ou, ū (→u) vs uu.
+    text = text.replace("ou", "o").replace("uu", "u")
+    key = re.sub(r"[^a-z0-9]+", "", text)
+    return key or str(title or "").casefold()
+
+
+def _has_strong_metadata_match(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """
+    Positive provenance evidence that two same-title entries are one work.
+
+    Same/unknown type with matching dates (same year, ±1 year at the same
+    season, adjacent season, or both undated), or TV+ONA at the exact
+    same year and season. Anything else is treated as a different work.
+    """
+    type_a, type_b = _entry_type(a), _entry_type(b)
+    year_a, month_a = _entry_season_year(a)
+    year_b, month_b = _entry_season_year(b)
+
+    if type_a is not None and type_b is not None and type_a != type_b:
+        return (
+            {type_a, type_b} == {"TV", "ONA"}
+            and year_a is not None
+            and year_a == year_b
+            and month_a is not None
+            and month_a == month_b
+        )
+
+    if year_a is not None and year_b is not None:
+        if abs(year_a - year_b) > 1:
+            return False
+        if year_a != year_b:
+            return month_a is not None and month_a == month_b
+        return month_a is None or month_b is None or abs(month_a - month_b) <= 3
+
+    # At least one year missing: equal known seasons suffice; otherwise
+    # only fully undated same-type fragments match.
+    if month_a is not None and month_b is not None:
+        return month_a == month_b
+    return (
+        type_a is not None
+        and type_a == type_b
+        and year_a is None
+        and year_b is None
+        and month_a is None
+        and month_b is None
+    )
+
+
+def _fill_metadata(target: dict[str, Any], source: dict[str, Any]) -> None:
+    """Fill missing type/season/year provenance on *target* from *source*."""
+    if _entry_type(target) is None and _entry_type(source) is not None:
+        target["type"] = source["type"]
+
+    target_season = dict(target.get("animeSeason") or {})
+    source_season = source.get("animeSeason") or {}
+    if target_season.get("year") is None and source_season.get("year") is not None:
+        target_season["year"] = source_season["year"]
+    if (
+        _known_metadata_text(target_season.get("season")) is None
+        and _known_metadata_text(source_season.get("season")) is not None
+    ):
+        target_season["season"] = source_season["season"]
+    if target_season:
+        target["animeSeason"] = target_season
+
+
+def _can_merge(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """
+    Merge only with positive identity evidence and no ID conflicts.
+
+    Disjoint IDs alone never suffice: different works can share a title
+    (1968 TV vs 2011 OVA ``Vampire``). Require a shared exact provider ID
+    or the metadata evidence in `_has_strong_metadata_match`.
     """
     for col in PLATFORM_COLUMNS:
         if col in DEDUP_EXCLUDED_PLATFORMS:
@@ -139,7 +269,10 @@ def _can_merge(a: dict[str, Any], b: dict[str, Any]) -> bool:
             continue
         if va != vb:
             return False
-    return True
+
+    if _has_shared_id(a, b):
+        return True
+    return _has_strong_metadata_match(a, b)
 
 
 def _merge_entries(target: dict[str, Any], source: dict[str, Any]) -> list[str]:
@@ -175,11 +308,11 @@ def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
     data.sort(key=pre_sort_key)
 
-    # --- Phase 1: merge partial stubs by title ---
+    # --- Phase 1: merge partial stubs by normalized title ---
+    # Grouping is title-agreement only; _can_merge still gates every pair.
     by_title: dict[str, list[dict[str, Any]]] = {}
     for entry in data:
-        key = (entry.get("title") or "").casefold()
-        by_title.setdefault(key, []).append(entry)
+        by_title.setdefault(_title_key(entry.get("title")), []).append(entry)
 
     merged_data: list[dict[str, Any]] = []
     merge_log: list[str] = []
@@ -187,26 +320,35 @@ def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if len(group) == 1:
             merged_data.append(group[0])
             continue
-        # Greedy merge: first entry is the seed, absorb compatible followers
-        seed = group[0]
-        for other in group[1:]:
-            if _can_merge(seed, other):
-                filled = _merge_entries(seed, other)
-                src_title = other.get("title", "<unknown>")
-                if filled:
-                    merge_log.append(
-                        f"{seed.get('title', '<unknown>')}: merged ← {src_title}"
-                        f" (+{', '.join(filled)})"
-                    )
-                else:
-                    merge_log.append(
-                        f"{seed.get('title', '<unknown>')}: merged ← {src_title}"
-                        f" (no new fields)"
-                    )
-            else:
-                merged_data.append(other)
 
-        merged_data.append(seed)
+        # Cluster greedily: each entry may absorb into the first compatible
+        # cluster, otherwise it starts a new cluster. This keeps distinct
+        # same-title works separate instead of gluing every follower onto
+        # whichever entry happened to sort first.
+        clusters: list[dict[str, Any]] = []
+        for entry in group:
+            absorbed = False
+            for seed in clusters:
+                if _can_merge(seed, entry):
+                    filled = _merge_entries(seed, entry)
+                    _fill_metadata(seed, entry)
+                    src_title = entry.get("title", "<unknown>")
+                    if filled:
+                        merge_log.append(
+                            f"{seed.get('title', '<unknown>')}: merged ← {src_title}"
+                            f" (+{', '.join(filled)})"
+                        )
+                    else:
+                        merge_log.append(
+                            f"{seed.get('title', '<unknown>')}: merged ← {src_title}"
+                            f" (no new fields)"
+                        )
+                    absorbed = True
+                    break
+            if not absorbed:
+                clusters.append(entry)
+
+        merged_data.extend(clusters)
 
     if merge_log:
         pprint.print(
