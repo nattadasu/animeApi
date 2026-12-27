@@ -88,6 +88,12 @@ DEDUP_EXCLUDED_PLATFORMS: set[str] = {
 }
 
 
+def _effective_value(key: str, value: Any) -> Any:
+    """Dedupe view of a value: placeholders (numeric 0, "") count as missing."""
+    normalized = _normalize_typed_value(key, value)
+    return None if normalized == "" else normalized
+
+
 def _normalize_typed_value(key: str, value: Any) -> Any:
     """
     Normalize values based on expected schema/TSV types.
@@ -176,9 +182,9 @@ def _has_shared_id(a: dict[str, Any], b: dict[str, Any]) -> bool:
     for col in PLATFORM_COLUMNS:
         if col in DEDUP_EXCLUDED_PLATFORMS:
             continue
-        va = a.get(col)
-        vb = b.get(col)
-        if va is None or va == "" or vb is None or vb == "":
+        va = _effective_value(col, a.get(col))
+        vb = _effective_value(col, b.get(col))
+        if va is None or vb is None:
             continue
         if str(va) == str(vb):
             return True
@@ -250,27 +256,104 @@ def _fill_metadata(target: dict[str, Any], source: dict[str, Any]) -> None:
         target["animeSeason"] = target_season
 
 
+def _eligible_id_count(entry: dict[str, Any]) -> int:
+    return sum(
+        1
+        for col in PLATFORM_COLUMNS
+        if col not in DEDUP_EXCLUDED_PLATFORMS
+        and _effective_value(col, entry.get(col)) is not None
+    )
+
+
+def _metadata_incomplete(entry: dict[str, Any]) -> bool:
+    year, month = _entry_season_year(entry)
+    return _entry_type(entry) is None or year is None or month is None
+
+
+_CORE_SHARED_FIELDS = {
+    "myanimelist",
+    "anilist",
+    "anidb",
+    "kitsu",
+    "animenewsnetwork",
+    "animeplanet",
+    "anisearch",
+    "livechart",
+    "simkl",
+}
+
+
+def _metadata_conflicts(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """True when both sides carry known but incompatible type/date metadata."""
+    type_a, type_b = _entry_type(a), _entry_type(b)
+    if (
+        type_a is not None
+        and type_b is not None
+        and type_a != type_b
+        and {type_a, type_b} != {"TV", "ONA"}
+    ):
+        return True
+    year_a, month_a = _entry_season_year(a)
+    year_b, month_b = _entry_season_year(b)
+    # Date conflicts are only hard evidence when both sides carry complete
+    # metadata; an undated/unknown-type fragment may simply have bad data.
+    complete = (
+        type_a is not None
+        and type_b is not None
+        and month_a is not None
+        and month_b is not None
+    )
+    if complete and year_a is not None and year_b is not None:
+        if abs(year_a - year_b) > 1:
+            return True
+        if year_a == year_b:
+            return abs(month_a - month_b) > 3
+    return False
+
+
+def _has_shared_core_id(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """True when both entries share an exact core-provider ID."""
+    return any(
+        _effective_value(col, a.get(col)) is not None
+        and str(_effective_value(col, a.get(col)))
+        == str(_effective_value(col, b.get(col)))
+        for col in _CORE_SHARED_FIELDS
+    )
+
+
 def _can_merge(a: dict[str, Any], b: dict[str, Any]) -> bool:
     """
     Merge only with positive identity evidence and no ID conflicts.
 
     Disjoint IDs alone never suffice: different works can share a title
-    (1968 TV vs 2011 OVA ``Vampire``). Require a shared exact provider ID
-    or the metadata evidence in `_has_strong_metadata_match`.
+    (1968 TV vs 2011 OVA ``Vampire``). A hard metadata conflict (known
+    type mismatch or year gap over one) blocks merging unless a core
+    provider ID is shared exactly; fuzzy-derived slugs do not override
+    provenance. Otherwise require a shared ID, the metadata evidence in
+    `_has_strong_metadata_match`, or a tiny fragment (at most two IDs)
+    with incomplete metadata.
     """
     for col in PLATFORM_COLUMNS:
         if col in DEDUP_EXCLUDED_PLATFORMS:
             continue
-        va = a.get(col)
-        vb = b.get(col)
-        if va is None or va == "" or vb is None or vb == "":
+        va = _effective_value(col, a.get(col))
+        vb = _effective_value(col, b.get(col))
+        if va is None or vb is None:
             continue
-        if va != vb:
+        if str(va) != str(vb):
             return False
 
+    if _metadata_conflicts(a, b) and not _has_shared_core_id(a, b):
+        return False
     if _has_shared_id(a, b):
         return True
-    return _has_strong_metadata_match(a, b)
+    if _has_strong_metadata_match(a, b):
+        return True
+    # Stub absorption: a <=2-ID fragment with incomplete metadata should
+    # not stand alone when a compatible same-title entry exists.
+    return (_eligible_id_count(a) <= 2 and _metadata_incomplete(a)) or (
+        _eligible_id_count(b) <= 2 and _metadata_incomplete(b)
+    )
 
 
 def _merge_entries(target: dict[str, Any], source: dict[str, Any]) -> list[str]:
@@ -280,9 +363,9 @@ def _merge_entries(target: dict[str, Any], source: dict[str, Any]) -> list[str]:
     """
     filled: list[str] = []
     for col in PLATFORM_COLUMNS:
-        if target.get(col) is None or target.get(col) == "":
-            val = source.get(col)
-            if val is not None and val != "":
+        if _effective_value(col, target.get(col)) is None:
+            val = _effective_value(col, source.get(col))
+            if val is not None:
                 target[col] = val
                 filled.append(col)
     return filled
@@ -299,6 +382,7 @@ def _apply_manual_maps_and_drops(
                 for key, value in rule["set"].items():
                     entry[key] = value
                 applied += 1
+                break  # one entry per map rule, like the legacy manuals
     if applied:
         pprint.print(
             Platform.SYSTEM,
@@ -449,8 +533,12 @@ def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
             for col in PLATFORM_COLUMNS:
                 if col in DEDUP_EXCLUDED_PLATFORMS:
                     continue
-                val = entry.get(col)
-                if val is None or val == "":
+                val = _effective_value(col, entry.get(col))
+                if val is None:
+                    # Placeholder (e.g. kaize_id=0) counts as missing:
+                    # normalize it away silently, never as a duplicate.
+                    if entry.get(col) not in (None, ""):
+                        entry[col] = None
                     continue
                 if col in seen_values and val in seen_values[col]:
                     entry[col] = None
@@ -483,7 +571,7 @@ def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
         pprint.print(
             Platform.SYSTEM,
             Status.INFO,
-            f"Dedup cleaned {len(cleaned)} entries (removed duplicate mappings):",
+            f"Dedup nulled duplicate IDs on {len(cleaned)} entries:",
         )
         if len(cleaned) > 250:
             pprint.print(
@@ -615,6 +703,47 @@ def save_dataframe_to_pickle(df: pd.DataFrame, file_path: str) -> None:
         )
 
 
+def _prune_manual_unlinked(rules: ManualRules) -> None:
+    """
+    Drop manual-map-covered entries from per-platform unlinked lists.
+
+    The global overrider (maps) runs at dedupe, after DataMatcher has
+    already written its *_unlinked.json bookkeeping. Entries a map rule
+    covers for a platform were stamped by the overrider, so they are not
+    truly unlinked and must not linger in those files.
+    """
+    for platform in ("kaize", "otakotaku", "silveryasha"):
+        path = Path(f"database/raw/{platform}_unlinked.json")
+        if not path.exists():
+            continue
+        relevant = [
+            r
+            for r in rules.maps
+            if platform in r["set"] or f"{platform}_id" in r["set"]
+        ]
+        if not relevant:
+            continue
+        try:
+            entries = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(entries, list):
+            continue
+        kept = [
+            e
+            for e in entries
+            if not any(selector_matches(r["match"], e) for r in relevant)
+        ]
+        removed = len(entries) - len(kept)
+        if removed:
+            path.write_text(json.dumps(kept), encoding="utf-8")
+            pprint.print(
+                Platform.SYSTEM,
+                Status.INFO,
+                f"Pruned {removed} manual-covered entries from {path.name}",
+            )
+
+
 def update_attribution(
     data: list[dict[str, Any]], attr: dict[str, Any]
 ) -> dict[str, Any]:
@@ -634,6 +763,8 @@ def update_attribution(
         "Deduplicating entries",
     )
     deduped = deduplicate_entries(data)
+    # Maps were just applied by dedupe; prune their entries from unlinked lists.
+    _prune_manual_unlinked(load_manual_rules())
     pprint.print(
         Platform.SYSTEM,
         Status.PASS,
