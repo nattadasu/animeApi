@@ -7,9 +7,9 @@ Reduces code duplication across Kaize, SilverYasha, OtakOtaku platforms.
 """
 
 import json
+import math
 import re
 from collections.abc import Callable
-from functools import partial
 from multiprocessing import Pool, cpu_count
 from typing import Any
 
@@ -261,6 +261,14 @@ def fuzzy_match_batch_parallel(
     # instead of per-candidate dict allocation (O(N×M)).
     aod_meta = [(_extract_date(item), _extract_type(item)) for item in aod_list]
 
+    # Bucket candidate indices by normalized-title length. A query can only
+    # reach the threshold against lengths within a provable band, so most
+    # of the O(N×M) scan is never visited.
+    length_buckets: dict[int, list[int]] = {}
+    for idx, item in enumerate(aod_list):
+        normalized = aod_normalized_cache.get(idx) or normalize_title(item["title"])
+        length_buckets.setdefault(len(normalized), []).append(idx)
+
     # For small datasets, sequential is faster than multiprocessing overhead
     if len(unlinked) < 10:
         with alive_bar(len(unlinked), title=title, spinner=None) as bar:  # type: ignore
@@ -273,61 +281,72 @@ def fuzzy_match_batch_parallel(
                     exp_date=expected_date(item),
                     exp_type=expected_type(item),
                     aod_meta=aod_meta,
+                    length_buckets=length_buckets,
                 )
                 if aod_item:
                     results.append((item, aod_item, id_count))
                 bar()
     else:
-        # Use multiprocessing for larger batches
-        with Pool(processes=workers) as pool:
-            # Create partial function with fixed arguments
-            # Item is passed as last parameter for imap_unordered
-            worker_func = partial(
-                _score_single_match,
-                aod_list,
-                aod_normalized_cache,
-                aod_meta,
-                threshold,
-            )
-
-            # imap_unordered yields results as they complete
-            # Progress bar updates in real-time as workers finish
-            with alive_bar(len(unlinked), title=title, spinner=None) as bar:  # type: ignore
-                matches = pool.imap_unordered(worker_func, unlinked, chunksize=10)
-                for item, (aod_item, id_count) in zip(unlinked, matches):
-                    if aod_item:
-                        results.append((item, aod_item, id_count))
-                    bar()
+        # Use multiprocessing for larger batches. The AOD list/cache/meta
+        # go to each worker once via the initializer; passing them through
+        # `partial` would re-pickle tens of MB for every chunk.
+        # imap_unordered yields results as they complete
+        with (
+            Pool(
+                processes=workers,
+                initializer=_init_worker,
+                initargs=(
+                    aod_list,
+                    aod_normalized_cache,
+                    aod_meta,
+                    length_buckets,
+                    threshold,
+                ),
+            ) as pool,
+            alive_bar(len(unlinked), title=title, spinner=None) as bar,  # type: ignore
+        ):
+            matches = pool.imap_unordered(_score_single_match, unlinked, chunksize=10)
+            for item, (aod_item, id_count) in zip(unlinked, matches):
+                if aod_item:
+                    results.append((item, aod_item, id_count))
+                bar()
 
     return results
 
 
-def _score_single_match(
+_WORKER_STATE: dict[str, Any] = {}
+
+
+def _init_worker(
     aod_list: list[dict[str, Any]],
     aod_normalized_cache: dict[int, str],
     aod_meta: list[tuple[tuple[int, int] | None, str | None]],
+    length_buckets: dict[int, list[int]],
     threshold: int,
+) -> None:
+    """Store shared AOD data in each worker process exactly once."""
+    _WORKER_STATE.update(
+        aod_list=aod_list,
+        aod_normalized_cache=aod_normalized_cache,
+        aod_meta=aod_meta,
+        length_buckets=length_buckets,
+        threshold=threshold,
+    )
+
+
+def _score_single_match(
     unlinked_item: dict[str, Any],
 ) -> tuple[dict[str, Any] | None, int]:
-    """
-    Worker function for parallel fuzzy matching.
-    Scores a single unlinked item against all AOD entries.
-
-    :param aod_list: List of AOD entries
-    :param aod_normalized_cache: Pre-normalized titles
-    :param aod_meta: Pre-computed (date, type) per AOD entry (O(M))
-    :param threshold: Minimum fuzzy score
-    :param unlinked_item: Item to match
-    :return: Tuple of (matched_item, id_count)
-    """
+    """Worker: score one unlinked item against all AOD entries."""
     return fuzzy_match_with_id_check(
         unlinked_item["title"],
-        aod_list,
-        aod_normalized_cache,
-        threshold,
+        _WORKER_STATE["aod_list"],
+        _WORKER_STATE["aod_normalized_cache"],
+        _WORKER_STATE["threshold"],
         exp_date=expected_date(unlinked_item),
         exp_type=expected_type(unlinked_item),
-        aod_meta=aod_meta,
+        aod_meta=_WORKER_STATE["aod_meta"],
+        length_buckets=_WORKER_STATE["length_buckets"],
     )
 
 
@@ -339,6 +358,7 @@ def fuzzy_match_with_id_check(
     exp_date: tuple[int, int] | None = None,
     exp_type: str | None = None,
     aod_meta: list[tuple[tuple[int, int] | None, str | None]] | None = None,
+    length_buckets: dict[int, list[int]] | None = None,
 ) -> tuple[dict[str, Any] | None, int]:
     """
     Perform fuzzy matching but prefer entries with more IDs mapped.
@@ -367,14 +387,40 @@ def fuzzy_match_with_id_check(
     :param exp_date: Expected (year, month) date stub from the external item
     :param exp_type: Expected media type from the external item
     :param aod_meta: Pre-computed (date, type) per AOD entry
+    :param length_buckets: Candidate indices grouped by normalized length
     :return: Tuple of (matched entry or None, number of IDs in matched entry)
     """
     normalized_unlinked = normalize_title(unlinked_title)
+    query_len = len(normalized_unlinked)
+    # Levenshtein distance is at least the length difference, and reaching
+    # `threshold` needs distance <= (100-threshold)% of the total length.
+    max_len_diff = (100 - threshold) / 100
+    # Only pay for the KV tuple check when the query actually carries
+    # date/type expectations; otherwise it can never reject a candidate.
+    check_kv = aod_meta is not None and (exp_date is not None or exp_type is not None)
     best_match = None
     best_id_count = 0
     best_score = 0
 
-    for idx, aod_item in enumerate(aod_list):
+    if length_buckets is not None:
+        # Candidate lengths in [ceil(q*(1-r)/(1+r)), floor(q*(1+r)/(1-r))]
+        # are the only ones that can reach the threshold. Widen by one on
+        # each side; the exact bound is still enforced in the loop.
+        lo = max(0, math.floor(query_len * (1 - max_len_diff) / (1 + max_len_diff)) - 1)
+        hi = math.ceil(query_len * (1 + max_len_diff) / max(1 - max_len_diff, 1e-9)) + 1
+        candidate_indices: Any = (
+            i for length in range(lo, hi + 1) for i in length_buckets.get(length, [])
+        )
+    else:
+        candidate_indices = range(len(aod_list))
+
+    for idx in candidate_indices:
+        aod_item = aod_list[idx]
+        if check_kv:
+            cand_date, cand_type = aod_meta[idx]  # type: ignore[index]
+            if not _kv_ok(exp_date, exp_type, cand_date, cand_type):
+                continue
+
         # Use cached normalized title if available, otherwise normalize on-the-fly
         if aod_normalized_cache is not None:
             normalized_title = aod_normalized_cache.get(
@@ -383,17 +429,14 @@ def fuzzy_match_with_id_check(
         else:
             normalized_title = normalize_title(aod_item["title"])
 
+        cand_len = len(normalized_title)
+        if abs(query_len - cand_len) > max_len_diff * (query_len + cand_len):
+            continue
+
         score = fuzz.ratio(normalized_unlinked, normalized_title)  # type: ignore
 
         if score < threshold:
             continue
-
-        # KV pre-check: O(1) tuple comparison using pre-computed metadata.
-        # Skip candidates that fail date/type before any dict allocation.
-        if aod_meta is not None:
-            cand_date, cand_type = aod_meta[idx]
-            if not _kv_ok(exp_date, exp_type, cand_date, cand_type):
-                continue
 
         # Count non-null IDs
         id_count = sum(
