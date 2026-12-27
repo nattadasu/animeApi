@@ -18,8 +18,22 @@ tasks:
     cmds:
       - task --list
 
+  check:tools:
+    desc: Check required external tools (uv, git)
+    internal: true
+    preconditions:
+      - sh: uv --version
+        msg: "uv is required. Install: https://docs.astral.sh/uv/getting-started/installation/"
+      - sh: git --version
+        msg: "git is required (the generator and tsv:diff shell out to it). Install: https://git-scm.com/downloads"
+    cmds:
+      - 'echo uv=$(uv --version)'
+      - 'echo git=$(git --version)'
+      - 'echo "python managed by uv (.python-version)"'
+
   install:
     desc: Sync Python environment (generator + server extras, dev group)
+    deps: [check:tools]
     cmds:
       - uv sync --frozen --extra generator --extra server
 
@@ -61,6 +75,7 @@ tasks:
 
   tsv:diff:
     desc: Diff TSVs (override OLD/NEW vars; extra flags via -- …)
+    deps: [check:tools]
     vars:
       OLD: "HEAD~1:database/animeapi.tsv"
       NEW: "database/animeapi.tsv"
@@ -69,11 +84,13 @@ tasks:
 
   lint:
     desc: Ruff check generator/, scripts/ and api/
+    deps: [check:tools]
     cmds:
       - uvx ruff check generator scripts api
 
   format:
     desc: Ruff-format generator/ and scripts/ in place
+    deps: [check:tools]
     cmds:
       - uvx ruff format generator scripts
 
@@ -107,6 +124,9 @@ tasks:
   dev:worker:
     desc: Run Cloudflare Worker locally via pywrangler (local D1 state)
     deps: [install]
+    preconditions:
+      - sh: node --version
+        msg: "Node.js is required by pywrangler/Wrangler. Install: https://nodejs.org/en/download"
     cmds:
       - uv run pywrangler dev
 
@@ -117,17 +137,25 @@ tasks:
       - sh: test -f {{.TSV}}
         msg: "{{.TSV}} missing — run `task generate` first"
     cmds:
-      - mkdir -p build
+      - uv run python -c "from pathlib import Path; Path('build').mkdir(exist_ok=True)"
       - uv run scripts/export_worker_d1.py --source {{.TSV}} --output {{.SEED_SQL}}
 
   d1:migrate:local:
     desc: Apply D1 migrations to local state
+    deps: [check:tools]
+    preconditions:
+      - sh: node --version
+        msg: "Node.js is required by pywrangler/Wrangler. Install: https://nodejs.org/en/download"
     cmds:
       - uv run pywrangler d1 migrations apply {{.DB_NAME}} --local
 
   d1:migrate:remote:
     desc: Apply D1 migrations to the REMOTE database
+    deps: [check:tools]
     prompt: Apply migrations to the REMOTE D1 database?
+    preconditions:
+      - sh: node --version
+        msg: "Node.js is required by pywrangler/Wrangler. Install: https://nodejs.org/en/download"
     cmds:
       - uv run pywrangler d1 migrations apply {{.DB_NAME}} --remote --force
 
@@ -147,11 +175,13 @@ tasks:
   clean:outputs:
     desc: Delete generated merged outputs (animeapi.json/tsv/pkl)
     prompt: Delete generated database outputs?
+    deps: [check:tools]
     cmds:
-      - rm -f database/animeapi.json database/animeapi.tsv database/animeapi.pkl
+      - uv run python -c "from pathlib import Path; [Path(f).unlink(missing_ok=True) for f in ('database/animeapi.json', 'database/animeapi.tsv', 'database/animeapi.pkl')]"
 
   clean:caches:
     desc: Delete downloader cache metadata and unlinked byproducts in raw/
     prompt: Delete raw cache metadata files?
+    deps: [check:tools]
     cmds:
-      - rm -f database/raw/.downloader.tsv database/raw/*.hash database/raw/*.etag database/raw/*_unlinked.json
+      - uv run python -c "from pathlib import Path; [p.unlink() for pat in ('.downloader.tsv', '*.hash', '*.etag', '*_unlinked.json') for p in Path('database/raw').glob(pat)]"
