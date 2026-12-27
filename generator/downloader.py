@@ -6,7 +6,6 @@ from typing import Any, Literal
 
 import cloudscraper  # type: ignore
 import zstandard as zstd
-from alive_progress import alive_bar
 from const import NO_FETCH
 from prettyprint import Platform, PrettyPrint, Status
 from requests import Response
@@ -207,9 +206,10 @@ class Downloader:
                 downloaded = 0
                 chunks = []
 
-                with alive_bar(
+                with pprint.progress_bar(
                     total_size,
                     title=f"Downloading {self.file_name}.{self.file_type}",
+                    platform=self.platform,
                     spinner=None,
                     unit="B",
                     scale="IEC",

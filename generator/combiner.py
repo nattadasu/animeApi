@@ -2,7 +2,6 @@
 
 from typing import Any
 
-from alive_progress import alive_bar  # type: ignore
 from const import pprint
 from prettyprint import Platform, Status
 
@@ -43,8 +42,11 @@ def combine_arm(
         item.get("anilist") for item in aod if item.get("anilist") is not None
     }
 
-    with alive_bar(
-        len(aod), title="Combining ARM data with AOD data", spinner=None
+    with pprint.progress_bar(
+        len(aod),
+        title="Combining ARM data with AOD data",
+        platform=Platform.ARM,
+        spinner=None,
     ) as bar:  # type: ignore
         for item in aod:
             myanimelist = item["myanimelist"]
@@ -148,8 +150,11 @@ def combine_anitrakt(
         if mal_id is not None:
             anitrakt_by_mal[mal_id] = anitrakt_item
 
-    with alive_bar(
-        len(aod), title="Combining Extended AniTrakt data with AOD data", spinner=None
+    with pprint.progress_bar(
+        len(aod),
+        title="Combining Extended AniTrakt data with AOD data",
+        platform=Platform.ANITRAKT,
+        spinner=None,
     ) as bar:  # type: ignore
         for item in aod:
             matched = False
@@ -327,8 +332,11 @@ def combine_fribb(
         if anidb_id is not None:
             fribb_by_anidb[anidb_id] = fbi
 
-    with alive_bar(
-        len(aod), title="Combining Fribb's Animelists data with AOD data", spinner=None
+    with pprint.progress_bar(
+        len(aod),
+        title="Combining Fribb's Animelists data with AOD data",
+        platform=Platform.FRIBB,
+        spinner=None,
     ) as bar:  # type: ignore
         for item in aod:
             matched = False
@@ -430,8 +438,11 @@ def combine_hikka(
         if mal_id is not None:
             hikka_by_mal[mal_id] = hikka_item
 
-    with alive_bar(
-        len(aod), title="Combining Hikka data with AOD data", spinner=None
+    with pprint.progress_bar(
+        len(aod),
+        title="Combining Hikka data with AOD data",
+        platform=Platform.HIKKA,
+        spinner=None,
     ) as bar:  # type: ignore
         for item in aod:
             matched = False
@@ -507,8 +518,11 @@ def combine_geckyzz(
         if item.get("title"):
             aod_by_title[item["title"].lower().strip()] = item
 
-    with alive_bar(
-        len(geckyzz), title="Combining Geckyzz data with AOD data", spinner=None
+    with pprint.progress_bar(
+        len(geckyzz),
+        title="Combining Geckyzz data with AOD data",
+        platform=Platform.GECKYZZ,
+        spinner=None,
     ) as bar:  # type: ignore
         for g_item in geckyzz:
             matched_item = None

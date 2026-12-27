@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import requests as req
-from alive_progress import alive_bar  # type: ignore
 from bs4 import BeautifulSoup, Tag
 from const import (
     FORCE_FETCH_KAIZE,
@@ -293,9 +292,10 @@ class Kaize:
         ]
         for step in steps:
             base: int = (max_valid_page // step.factor) * step.factor
-            with alive_bar(
+            with pprint.progress_bar(
                 step.iterations,
                 title=f"Testing {step.name}",
+                platform=Platform.KAIZE,
                 bar="smooth",
                 spinner="dots_waves",
             ) as bar:  # type: ignore
@@ -439,7 +439,9 @@ class Kaize:
                 )
             self._session_set()
             pages = self.pages()
-            with alive_bar(pages, title="Getting data", spinner=None) as bar:  # type: ignore
+            with pprint.progress_bar(
+                pages, title="Getting data", platform=Platform.KAIZE, spinner=None
+            ) as bar:  # type: ignore
                 for page in range(1, pages + 1):
                     anime_data.extend(self._get_data_index(page))
                     bar()

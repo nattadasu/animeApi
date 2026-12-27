@@ -4,8 +4,30 @@ SPDX-License-Identifier: MIT
 Pretty print for the proccess
 """
 
+import os
+import sys
 from datetime import UTC, datetime
 from enum import Enum
+from typing import Self
+
+from rich.console import Console
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    TextColumn,
+    TimeElapsedColumn,
+)
+from rich.text import Text
+
+# One shared console for every PrettyPrint instance: log lines and live
+# progress bars must go through the same Live renderer, otherwise prints
+# from a second Console corrupt the bar pinned at the terminal bottom.
+# force_terminal/no_color: keep log colors even when piped or on CI,
+# where Rich would otherwise strip styles for non-TTY output.
+_SHARED_CONSOLE = Console(
+    force_terminal=True, no_color=False, legacy_windows=False, color_system="truecolor"
+)
 
 
 class Platform(Enum):
@@ -110,14 +132,17 @@ class PrettyPrint:
         """
         Initialize the pretty print class
 
-        :param show_date: Show the date, defaults to True
+        :param show_date: Deprecated, ignored (logs show time only)
         :type show_date: bool, optional
-        :param show_time: Show the time, defaults to True
+        :param show_time: Show the time, defaults to True (suppressed on GitHub Actions)
         :type show_time: bool, optional
         """
         self.show_date = show_date
-        self.show_time = show_time
+        # GitHub Actions logs already carry timestamps; ours would just
+        # repeat them on every line.
+        self.show_time = show_time and os.environ.get("GITHUB_ACTIONS") != "true"
         self.previously_clear = False
+        self.console = _SHARED_CONSOLE
 
     @staticmethod
     def _get_date() -> str:
@@ -139,53 +164,35 @@ class PrettyPrint:
         :rtype: str
         """
         # example: 12:00:00 AM
-        return datetime.now(tz=UTC).strftime("%I:%M:%S %p")
+        return datetime.now(tz=UTC).strftime("%H:%M:%S")
 
-    def _format_date(self) -> str:
-        """
-        Format the date and time with contrast-aware text color.
-
-        :return: The formatted date
-        :rtype: str
-        """
-        # Use RGB color for date/time background (blue: 52, 152, 219)
-        # Same as Status.INFO color for consistency
-        bg_color = "48;2;52;152;219"  # INFO blue
-        text_color = "38;2;255;255;255"  # White text (good contrast)
-
-        date = (
-            f"\033[{bg_color};{text_color}m {self._get_date()} \033[0m "
-            if self.show_date
-            else ""
-        )
-        time = (
-            f"\033[{bg_color};{text_color}m {self._get_time()} \033[0m "
-            if self.show_time
-            else ""
-        )
-        return f"{date}{time}"
-
-    def _format_to_hex(self, enums: Platform | Status) -> str:
-        """
-        Format the text block to hex with contrast-aware text color.
-        Uses white text by default, switches to black if contrast is poor.
-
-        :param enums: The enum to be formatted
-        :type enums: Platform | Status
-        :return: The formatted text block
-        :rtype: str
-        """
+    def _block(self, text: str, enums: Platform | Status) -> Text:
+        """One styled prefix block (colored background, readable foreground)."""
         col = translate_hex_to_rgb(enums.value)
-        sp = "  "
-        if isinstance(enums, Platform):
-            sp = " "
-
-        # Calculate contrast and choose text color
         contrast = calculate_contrast_ratio(col[0], col[1], col[2])
-        # Use white (255,255,255) if contrast is good (>4.5), otherwise black (0,0,0)
-        text_color = "38;2;255;255;255" if contrast > 4.5 else "38;2;0;0;0"
+        fg = "#ffffff" if contrast > 4.5 else "#000000"
+        bg = f"#{col[0]:02x}{col[1]:02x}{col[2]:02x}"
+        padding = " " if isinstance(enums, Platform) else "  "
+        return Text(f"{padding}{text}{padding}", style=f"{fg} on {bg}")
 
-        return f"\033[48;2;{col[0]};{col[1]};{col[2]};{text_color}m{sp}{enums.name}{sp}\033[0m"
+    def _prefix_text(
+        self,
+        platform: Platform,
+        status: Status,
+        message: str = "",
+        *,
+        show_datetime: bool = True,
+    ) -> Text:
+        """Date/time/platform/status blocks followed by *message*."""
+        result = Text()
+        if show_datetime and self.show_time:
+            result.append(f" {self._get_time()} ", style="white on #3498db")
+        result.append_text(self._block(platform.name, platform))
+        result.append(" ")
+        result.append_text(self._block(status.name, status))
+        result.append(" ")
+        result.append(message)
+        return result
 
     def print(
         self,
@@ -215,19 +222,58 @@ class PrettyPrint:
         """
         if clean_line and end == "\n":
             raise ValueError("clean_line and end cannot be used together")
-        anullen = ""
         if clean_line:
-            anullen = "\033[2K\r"
-            self.previously_clear = True
-        elif self.previously_clear:
-            anullen = "\n"
-            self.previously_clear = False
-        cr_ = "\r" if end == "" else ""
+            self.console.clear_live()
         message = sep.join(args)
-        print(
-            f"{anullen}{cr_}{self._format_date()}{self._format_to_hex(platform)} {self._format_to_hex(status)} {message}",
-            end=end,
+        self.console.print(self._prefix_text(platform, status, message), end=end)
+
+    def progress_bar(
+        self,
+        total: int,
+        title: str,
+        platform: Platform = Platform.SYSTEM,
+        status: Status = Status.BUILD,
+        **kwargs: object,
+    ) -> "_RichProgressBar":
+        """
+        Rich progress bar prefixed like a log line.
+
+        Returns a callable context manager: call it to advance by one.
+        Extra keyword arguments (e.g. legacy ``spinner``/``bar``) are
+        accepted and ignored.
+        """
+        description = self._prefix_text(platform, status, title, show_datetime=False)
+        progress = Progress(
+            TextColumn("{task.description}"),
+            BarColumn(),
+            MofNCompleteColumn(),
+            TimeElapsedColumn(),
+            console=self.console,
+            transient=False,
+            # Live animation only on a real terminal; piped/CI output
+            # keeps colored log lines without bar-update spam.
+            disable=not sys.stdout.isatty(),
         )
+        task_id = progress.add_task(description, total=total)
+        return _RichProgressBar(progress, task_id)
+
+
+class _RichProgressBar:
+    """Callable context-manager wrapper around a Rich Progress task."""
+
+    def __init__(self, progress: Progress, task_id: int) -> None:
+        self._progress = progress
+        self._task_id = task_id
+
+    def __enter__(self) -> Self:
+        self._progress.__enter__()
+        return self
+
+    def __exit__(self, *exc: object) -> bool | None:
+        return self._progress.__exit__(*exc)  # type: ignore[arg-type]
+
+    def __call__(self, advance: int = 1) -> None:
+        self._progress.advance(self._task_id, advance)
 
 
 __all__ = ["Platform", "PrettyPrint", "Status"]

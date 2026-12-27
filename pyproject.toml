@@ -11,7 +11,7 @@ server = [
     "flask>=3.0.3",
 ]
 generator = [
-    "alive-progress>=3.1.5",
+    "rich>=14",
     "beautifulsoup4>=4.12.3",
     "certifi>=2026.10.19",
     "cloudscraper>=1.2.71",

@@ -13,7 +13,6 @@ from collections.abc import Callable
 from multiprocessing import Pool, cpu_count
 from typing import Any
 
-from alive_progress import alive_bar  # type: ignore
 from const import pprint
 from prettyprint import Platform, Status
 from slugify import slugify
@@ -235,6 +234,7 @@ def fuzzy_match_batch_parallel(
     threshold: int = 85,
     workers: int = 0,
     title: str = "Fuzzy match title from both databases",
+    platform: Platform = Platform.SYSTEM,
 ) -> list[tuple[dict[str, Any], dict[str, Any], int]]:
     """
     Perform parallel fuzzy matching on batch of unlinked items.
@@ -246,6 +246,7 @@ def fuzzy_match_batch_parallel(
     :param threshold: Minimum fuzzy score
     :param workers: Number of workers (0 = auto-detect)
     :param title: Progress bar title
+    :param platform: Platform for the progress-bar prefix
     :return: List of (unlinked_item, matched_aod_item, id_count) tuples for matches
     """
     if not unlinked:
@@ -271,7 +272,9 @@ def fuzzy_match_batch_parallel(
 
     # For small datasets, sequential is faster than multiprocessing overhead
     if len(unlinked) < 10:
-        with alive_bar(len(unlinked), title=title, spinner=None) as bar:  # type: ignore
+        with pprint.progress_bar(
+            len(unlinked), title=title, platform=platform, spinner=None
+        ) as bar:  # type: ignore
             for item in unlinked:
                 aod_item, id_count = fuzzy_match_with_id_check(
                     item["title"],
@@ -303,7 +306,9 @@ def fuzzy_match_batch_parallel(
                     threshold,
                 ),
             ) as pool,
-            alive_bar(len(unlinked), title=title, spinner=None) as bar,  # type: ignore
+            pprint.progress_bar(
+                len(unlinked), title=title, platform=platform, spinner=None
+            ) as bar,  # type: ignore
         ):
             matches = pool.imap_unordered(_score_single_match, unlinked, chunksize=10)
             for item, (aod_item, id_count) in zip(unlinked, matches):
@@ -565,9 +570,10 @@ class DataMatcher:
         matched = []
         remaining = []
 
-        with alive_bar(
+        with pprint.progress_bar(
             len(self.unmatched_items),
             title=f"Linking {self.platform_name} by direct MAL ID",
+            platform=self.platform,
             spinner=None,
         ) as bar:  # type: ignore
             for external_item in self.unmatched_items:
@@ -606,9 +612,10 @@ class DataMatcher:
         external_dict = {}
         aod_dict = {}
 
-        with alive_bar(
+        with pprint.progress_bar(
             len(self.aod_data),
             title=f"Translating AOD list to a dict with {self.platform_name} title",
+            platform=self.platform,
             spinner=None,
         ) as bar:  # type: ignore
             for item in self.aod_data:
@@ -616,18 +623,20 @@ class DataMatcher:
                     aod_dict[item["title"]] = item
                 bar()
 
-        with alive_bar(
+        with pprint.progress_bar(
             len(self.external_data),
             title=f"Translating {self.platform_name} list to a dict with title",
+            platform=self.platform,
             spinner=None,
         ) as bar:  # type: ignore
             for item in self.external_data:
                 external_dict[item.get(title_field, "")] = item
                 bar()
 
-        with alive_bar(
+        with pprint.progress_bar(
             len(external_dict),
             title=f"Linking {self.platform_name} to MyAnimeList ID",
+            platform=self.platform,
             spinner=None,
         ) as bar:  # type: ignore
             for title, external_item in external_dict.items():
@@ -663,9 +672,10 @@ class DataMatcher:
             self.unmatched_items, aod_slug_lookup, self.slug_or_title_field
         )
 
-        with alive_bar(
+        with pprint.progress_bar(
             len(slug_matched),
             title=f"Linking slug-matched {self.platform_name} entries",
+            platform=self.platform,
             spinner=None,
         ) as bar:  # type: ignore
             for external_item, aod_item in slug_matched:
@@ -705,11 +715,13 @@ class DataMatcher:
             aod_normalized_cache,
             threshold=threshold,
             title="Fuzzy match title from both databases",
+            platform=self.platform,
         )
 
-        with alive_bar(
+        with pprint.progress_bar(
             len(fuzzy_matches),
             title=f"Linking fuzzy-matched {self.platform_name} entries",
+            platform=self.platform,
             spinner=None,
         ) as bar:  # type: ignore
             for external_item, aod_item, id_count in fuzzy_matches:
@@ -794,9 +806,10 @@ class DataMatcher:
         # Track how many we're adding
         added_count = 0
 
-        with alive_bar(
+        with pprint.progress_bar(
             len(old_aod_data),
             title="Reintroduce old list items",
+            platform=self.platform,
             spinner=None,
         ) as bar:  # type: ignore
             for item in old_aod_data:

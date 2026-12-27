@@ -5,7 +5,6 @@ import json
 from time import time
 from typing import Any
 
-from alive_progress import alive_bar  # type: ignore
 from combiner import (
     combine_anitrakt,
     combine_arm,
@@ -278,7 +277,9 @@ def _finalize_output(aod_arr: list[dict[str, Any]], metrics: PipelineMetrics) ->
 def _fix_missing_keys(aod_arr: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Normalize every entry to the canonical output key set."""
     final_arr: list[dict[str, Any]] = []
-    with alive_bar(len(aod_arr), title="Fixing missing keys", spinner=None) as bar:
+    with pprint.progress_bar(
+        len(aod_arr), title="Fixing missing keys", spinner=None
+    ) as bar:
         for item in aod_arr:
             data = {
                 "title": item.get("title", None),

@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import requests as req
-from alive_progress import alive_bar  # type: ignore
 from bs4 import BeautifulSoup, Tag
 from const import FORCE_FETCH_OTAKOTAKU, GITHUB_DISPATCH, NO_FETCH
 from fake_useragent import FakeUserAgent  # type: ignore
@@ -190,7 +189,9 @@ class OtakOtaku:
                 anime_list = []  # remove possible duplicate
                 latest = 1
                 loop = latest_id
-            with alive_bar(loop, title="Getting data", spinner=None) as bar:  # type: ignore
+            with pprint.progress_bar(
+                loop, title="Getting data", platform=Platform.OTAKOTAKU, spinner=None
+            ) as bar:  # type: ignore
                 for anime_id in range(latest, latest_id + 1):
                     data_index = self._get_data(anime_id)
                     if not data_index:

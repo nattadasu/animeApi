@@ -6,7 +6,6 @@ from time import sleep
 from typing import Any
 
 import requests
-from alive_progress import alive_bar  # type: ignore
 from const import FORCE_FETCH_HIKKA, GITHUB_DISPATCH, NO_FETCH
 from prettyprint import Platform, PrettyPrint, Status
 from requests import HTTPError, RequestException, Response
@@ -130,8 +129,11 @@ class Hikka:
 
             page = 1
 
-            with alive_bar(
-                total_anime, title="Getting anime from Hikka API", spinner=None
+            with pprint.progress_bar(
+                total_anime,
+                title="Getting anime from Hikka API",
+                platform=Platform.HIKKA,
+                spinner=None,
             ) as bar:  # type: ignore
                 while page <= total_pages:
                     try:

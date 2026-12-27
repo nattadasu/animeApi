@@ -10,7 +10,6 @@ from typing import Any
 
 import pandas as pd
 import requests
-from alive_progress import alive_bar  # type: ignore
 from const import pprint
 from manual_rules import (
     ManualRules,
@@ -522,7 +521,7 @@ def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
     dropped: list[str] = []
     cleaned: list[str] = []
 
-    with alive_bar(  # type: ignore
+    with pprint.progress_bar(  # type: ignore
         len(merged_data), title="Deduplicating entries", spinner=None
     ) as bar:
         for entry in merged_data:
@@ -651,7 +650,9 @@ def save_list_to_tsv(data: list[dict[str, Any]], file_path: str) -> None:
     with open(f"{file_path}.tsv", "w", encoding="utf-8", newline="") as file_:
         writer = csv.writer(file_, delimiter="\t", lineterminator="\n")
         writer.writerow(header)
-        with alive_bar(len(data), title="Saving data to TSV", spinner=None) as bar:  # type: ignore
+        with pprint.progress_bar(
+            len(data), title="Saving data to TSV", spinner=None
+        ) as bar:  # type: ignore
             for item in data:
                 # Ensure values are written in the same order as header and format consistently
                 row = []

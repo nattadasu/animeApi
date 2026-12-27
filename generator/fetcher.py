@@ -9,7 +9,6 @@ import time
 from typing import Any
 
 import requests
-from alive_progress import alive_bar  # type: ignore
 from aod_entry import AodEntry
 from const import NO_FETCH, pprint
 from downloader import Downloader
@@ -347,7 +346,12 @@ def get_geckyzz_mappings() -> list[dict[str, Any]]:
         "trakt_season_id",
     }
 
-    with alive_bar(len(rows), title="Parsing Geckyzz mappings", spinner=None) as bar:  # type: ignore
+    with pprint.progress_bar(
+        len(rows),
+        title="Parsing Geckyzz mappings",
+        platform=Platform.GECKYZZ,
+        spinner=None,
+    ) as bar:  # type: ignore
         for row in rows:
             item = {}
             for key, val in row.items():
@@ -397,8 +401,11 @@ def simplify_aod_data(aod: dict[str, Any]) -> list[dict[str, Any]]:
     # Track entries by title to handle duplicates
     title_to_entries: dict[str, list[AodEntry]] = {}
 
-    with alive_bar(
-        len(items), title="Parsing AOD data with smart entry detection", spinner=None
+    with pprint.progress_bar(
+        len(items),
+        title="Parsing AOD data with smart entry detection",
+        platform=Platform.ANIMEOFFLINEDATABASE,
+        spinner=None,
     ) as bar:  # type: ignore
         for item in items:
             entry = AodEntry.from_aod_dict(item)
@@ -431,9 +438,10 @@ def simplify_aod_data(aod: dict[str, Any]) -> list[dict[str, Any]]:
             bar()
 
     # Convert all entries to simplified dict format
-    with alive_bar(
+    with pprint.progress_bar(
         sum(len(entries) for entries in title_to_entries.values()),
         title="Converting entries to simplified format",
+        platform=Platform.ANIMEOFFLINEDATABASE,
         spinner=None,
     ) as bar:  # type: ignore
         for entries in title_to_entries.values():
@@ -459,8 +467,11 @@ def simplify_silveryasha_data() -> list[dict[str, Any]]:
     """
     final: list[dict[str, Any]] = []
     data = get_silveryasha()
-    with alive_bar(
-        len(data), title="Simplifying Silveryasha data", spinner=None
+    with pprint.progress_bar(
+        len(data),
+        title="Simplifying Silveryasha data",
+        platform=Platform.SILVERYASHA,
+        spinner=None,
     ) as bar:  # type: ignore
         for item in data:
             final.append(
@@ -532,7 +543,7 @@ def merge_notify_with_aod(
         # Create lookup maps for 2025-52 data
         # Map structure: {(id_type, id_value): notify_id}
 
-        with alive_bar(
+        with pprint.progress_bar(
             len(old_aod_simplified),
             title="Building notify.moe lookup from 2025-52",
             spinner=None,
@@ -568,7 +579,7 @@ def merge_notify_with_aod(
 
     notify_lookup_from_rensetsu: dict[tuple[str, Any], str] = {}
 
-    with alive_bar(
+    with pprint.progress_bar(
         len(notify_data),
         title="Processing Rensetsu notify.moe data",
         spinner=None,
@@ -603,7 +614,7 @@ def merge_notify_with_aod(
     matches_from_old = 0
     matches_from_rensetsu = 0
 
-    with alive_bar(
+    with pprint.progress_bar(
         len(aod_latest),
         title="Applying notify.moe IDs to latest AOD",
         spinner=None,
@@ -741,7 +752,7 @@ def restore_nautiljon_safe(
                 lookup.setdefault(id_value, pair)
 
     restored = 0
-    with alive_bar(
+    with pprint.progress_bar(
         len(new_data),
         title="Restoring nautiljon mappings from previous database",
         spinner=None,
@@ -821,7 +832,7 @@ def restore_notify_safe(
     low_confidence_count = 0
 
     # Restore notify.moe mappings with confidence checking
-    with alive_bar(
+    with pprint.progress_bar(
         len(new_data),
         title="Restoring notify.moe with confidence scoring",
         spinner=None,
