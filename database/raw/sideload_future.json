@@ -1066,6 +1066,7 @@
       "https://myanimelist.net/anime/65812",
       "https://shikimori.one/animes/65812",
       "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=41881",
+      "https://www.anisearch.com/anime/22185",
       "https://www.livechart.me/anime/14010"
     ],
     "title": "Oshi no Ichizu Sugiru Shuuchaku wo, Watashi wa Mada Shiranai",
@@ -1565,6 +1566,7 @@
       "https://myanimelist.net/anime/65927",
       "https://shikimori.one/animes/65927",
       "https://twitter.com/hotaru_anime_pr",
+      "https://www.anisearch.com/anime/22191",
       "https://www.livechart.me/anime/14020"
     ],
     "title": "Hotaru no Yomeiri 2nd Season",
@@ -1679,6 +1681,7 @@
   },
   {
     "sources": [
+      "https://anidb.net/anime/20635",
       "https://anilist.co/anime/221500",
       "https://en.wikipedia.org/wiki/A_Returner's_Magic_Should_Be_Special#Anime",
       "https://ja.wikipedia.org/wiki/%E5%B8%B0%E9%82%84%E8%80%85%E3%81%AE%E9%AD%94%E6%B3%95%E3%81%AF%E7%89%B9%E5%88%A5%E3%81%A7%E3%81%99",
@@ -1686,6 +1689,8 @@
       "https://returners-magic.com",
       "https://shikimori.one/animes/65840",
       "https://twitter.com/returners_magic",
+      "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=41909",
+      "https://www.anisearch.com/anime/22189",
       "https://www.livechart.me/anime/14015"
     ],
     "title": "Kikansha no Mahou wa Tokubetsu desu 3rd Season",
@@ -1967,7 +1972,9 @@
       "https://en.wikipedia.org/wiki/A_Tale_of_the_Secret_Saint#Anime",
       "https://myanimelist.net/anime/65958",
       "https://shikimori.one/animes/65958",
-      "https://twitter.com/daiseijo_anime"
+      "https://twitter.com/daiseijo_anime",
+      "https://www.anisearch.com/anime/22194",
+      "https://www.livechart.me/anime/14024"
     ],
     "title": "Tensei shita Daiseijo wa, Seijo de Aru Koto wo Hitakakusu 2nd Season",
     "type": "TV",
@@ -1977,20 +1984,28 @@
       "year": null
     },
     "synonyms": [
+      "A Tale of the Great Saint",
       "A Tale of the Secret Saint Season 2",
+      "Daiseijo",
       "Daiseijo 2",
+      "The Reincarnated Great Saint Hides That She's a Saint",
       "\u5927\u8056\u5973 2",
+      "\u8ee2\u751f\u3057\u305f\u5927\u8056\u5973",
       "\u8ee2\u751f\u3057\u305f\u5927\u8056\u5973\u306f\u3001\u8056\u5973\u3067\u3042\u308b\u3053\u3068\u3092\u3072\u305f\u96a0\u3059 \u7b2c2\u671f"
-    ]
+    ],
+    "releaseDate": "2026-12-26T21:54:46.522602000Z"
   },
   {
     "sources": [
+      "https://anidb.net/anime/20636",
       "https://anilist.co/anime/221501",
       "https://en.wikipedia.org/wiki/Reincarnated_as_a_Sword#Anime",
       "https://ja.wikipedia.org/wiki/\u8ee2\u751f\u3057\u305f\u3089\u5263\u3067\u3057\u305f#\u30c6\u30ec\u30d3\u30a2\u30cb\u30e1",
       "https://myanimelist.net/anime/65838",
       "https://shikimori.one/animes/65838",
       "https://twitter.com/tenken_official",
+      "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=41910",
+      "https://www.anisearch.com/anime/22166",
       "https://www.livechart.me/anime/14014",
       "https://www.tenken-anime.com"
     ],
@@ -2036,10 +2051,12 @@
       "https://anilist.co/anime/221443",
       "https://en.wikipedia.org/wiki/The_Laid-Off_Cheat-Granting_Mage_Enjoys_a_Second_Lease_on_Life#Anime",
       "https://ja.wikipedia.org/wiki/\u8ffd\u653e\u3055\u308c\u305f\u30c1\u30fc\u30c8\u4ed8\u4e0e\u9b54\u8853\u5e2b\u306f\u6c17\u307e\u307e\u306a\u30bb\u30ab\u30f3\u30c9\u30e9\u30a4\u30d5\u3092\u8b33\u6b4c\u3059\u308b\u3002#\u30c6\u30ec\u30d3\u30a2\u30cb\u30e1",
+      "https://kitsu.app/anime/51283",
       "https://myanimelist.net/anime/65811",
       "https://sh-anime.shochiku.co.jp/chiifuyo-anime",
       "https://shikimori.one/animes/65811",
       "https://twitter.com/chi_fuyo",
+      "https://www.anisearch.com/anime/22184",
       "https://www.livechart.me/anime/14009"
     ],
     "title": "Tsuihou sareta Cheat Fuyo Majutsushi wa Kimama na Second Life wo Ouka suru. Ore wa Buki dake ja Naku, Arayuru Mono ni \"Kyouka Point\" wo Fuyo Dekiru shi, Ore no Ishi de Itsudemo Kouka wo Kaijo Dekiru kedo, Nokotta Hitotachi Daijoubu? Hangure-hen",
@@ -2130,37 +2147,17 @@
   },
   {
     "sources": [
-      "https://www.livechart.me/anime/14007"
-    ],
-    "title": "Yoku Aru Reijo Tenseida to Omottanoni",
-    "type": "TV",
-    "status": "UPCOMING",
-    "animeSeason": {
-      "season": "TBA",
-      "year": null
-    },
-    "synonyms": [
-      "Nie jest to typowa historia o reinkarnacji",
-      "Una at\u00edpica historia de reencarnaci\u00f3n",
-      "Une r\u00e9incarnation presque ordinaire",
-      "\u042f \u0434\u0443\u043c\u0430\u043b\u0430, \u044d\u0442\u043e \u043e\u0431\u0449\u0435\u0435 \u0434\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435",
-      "\u0e19\u0e36\u0e01\u0e27\u0e48\u0e32\u0e40\u0e1b\u0e47\u0e19\u0e2d\u0e34\u0e40\u0e0b\u0e44\u0e04\u0e18\u0e23\u0e23\u0e21\u0e14\u0e32",
-      "\u4ee5\u70ba\u53ea\u662f\u666e\u901a\u7684\u7a7f\u8d8a",
-      "\u6839\u672c\u4e0d\u662f\u666e\u901a\u7684\u7a7f\u4e66",
-      "\ud754\ud55c \ube59\uc758\ubb3c\uc778 \uc904 \uc54c\uc558\ub2e4"
-    ],
-    "releaseDate": "2026-12-22T00:00:00.000000000Z"
-  },
-  {
-    "sources": [
       "https://anilist.co/anime/221430",
       "https://en.wikipedia.org/wiki/Not_Your_Typical_Reincarnation_Story#Anime",
       "https://myanimelist.net/anime/65806",
       "https://shikimori.one/animes/65806",
       "https://twitter.com/yokuaru_reijo",
+      "https://www.animenewsnetwork.com/encyclopedia/anime.php?id=41875",
+      "https://www.anisearch.com/anime/22182",
+      "https://www.livechart.me/anime/14007",
       "https://yokuaru-reijo.com"
     ],
-    "title": "Yoku Aru Reijou Tensei dato Omotta noni",
+    "title": "Yoku Aru Reijo Tenseida to Omottanoni",
     "type": "TV",
     "status": "UPCOMING",
     "animeSeason": {
@@ -2171,10 +2168,18 @@
       "Heunhan Binguimurin Jul Aratda",
       "I Thought It Was a Common Isekai Story",
       "I Thought It Was a Common Possession",
+      "Nie jest to typowa historia o reinkarnacji",
       "Not Your Typical Reincarnation Story",
+      "Una at\u00edpica historia de reencarnaci\u00f3n",
+      "Une r\u00e9incarnation presque ordinaire",
+      "\u042f \u0434\u0443\u043c\u0430\u043b\u0430, \u044d\u0442\u043e \u043e\u0431\u0449\u0435\u0435 \u0434\u043e\u0441\u0442\u043e\u044f\u043d\u0438\u0435",
+      "\u0e19\u0e36\u0e01\u0e27\u0e48\u0e32\u0e40\u0e1b\u0e47\u0e19\u0e2d\u0e34\u0e40\u0e0b\u0e44\u0e04\u0e18\u0e23\u0e23\u0e21\u0e14\u0e32",
       "\u3088\u304f\u3042\u308b\u4ee4\u5b22\u8ee2\u751f\u3060\u3068\u601d\u3063\u305f\u306e\u306b",
+      "\u4ee5\u70ba\u53ea\u662f\u666e\u901a\u7684\u7a7f\u8d8a",
+      "\u6839\u672c\u4e0d\u662f\u666e\u901a\u7684\u7a7f\u4e66",
       "\ud754\ud55c \ube59\uc758\ubb3c\uc778 \uc904 \uc54c\uc558\ub2e4"
-    ]
+    ],
+    "releaseDate": "2026-12-22T00:00:00.000000000Z"
   },
   {
     "sources": [
