@@ -1,0 +1,37 @@
+name: "Validate Manual Rules"
+
+on:
+  pull_request:
+    paths:
+      - "database/raw/manual_rules.txt"
+      - "generator/manual_rules.py"
+      - "scripts/validate_manual_rules.py"
+      - ".github/workflows/validate-manual-rules.yaml"
+  push:
+    branches:
+      - v3
+    paths:
+      - "database/raw/manual_rules.txt"
+      - "generator/manual_rules.py"
+      - "scripts/validate_manual_rules.py"
+      - ".github/workflows/validate-manual-rules.yaml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate manual_rules.txt
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: ".python-version"
+
+      - name: Validate manual rules
+        run: python scripts/validate_manual_rules.py

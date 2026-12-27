@@ -92,6 +92,12 @@ tasks:
     cmds:
       - uv run python -c "import sys; sys.path.insert(0, 'generator'); from utils import validate_schema; validate_schema()"
 
+  validate:manual-rules:
+    desc: Validate database/raw/manual_rules.txt manual overrider syntax
+    deps: [install]
+    cmds:
+      - uv run scripts/validate_manual_rules.py
+
   dev:api:
     desc: Run local Flask API server on port 3000 (api/ package)
     deps: [install]

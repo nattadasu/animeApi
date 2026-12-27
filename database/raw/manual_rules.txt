@@ -1,0 +1,149 @@
+# Manual dedupe rules: one rule per line, tabs between columns.
+# - Actions: map (fix fields), drop (delete), merge (force together), keep (never merge)
+# - Match: key=value pairs joined by ';'. Merge/keep take several, joined by ' | '
+# - Set is only for map; other actions ignore it, so use '-' or leave blank
+# - Quote values with spaces or special characters. Prefer IDs over titles
+# - Full guide: database/raw/README.md
+action	match	set	reason
+merge	title="Tanuki to Kitsune (2026)";type=TV | title="Tanuki to Kitsune (2026)";type=ONA	-	Same Fall 2026 work split by distribution type
+keep	title=Vampire;anidb=14803 | title=Vampire;myanimelist=11031	-	1968 TV vs 2011 OVA are different works
+
+# --- Kaize (migrated from kaize_manual.json) ---
+map	title="5-fun de Wakaru! The Rising of the Shield Hero"	kaize=5-fun-de-wakaru-tate-no-yuusha-no-nariagari;kaize_id=184	migrated from kaize_manual.json
+map	title="16bit Sensation: Another Layer"	kaize=16bit-sensation;kaize_id=22383	migrated from kaize_manual.json
+map	title=Amagami	kaize=amagami-music;kaize_id=24525	migrated from kaize_manual.json
+map	title="Android Girl feat. Hatsune Miku"	kaize=android-girl;kaize_id=	migrated from kaize_manual.json
+map	title="Argento Soma: Hitori to Hitori"	kaize=argento-soma-special;kaize_id=	migrated from kaize_manual.json
+map	title="Atashi wa Mondaisaku"	kaize=atashi-wa-mondaisaku-music;kaize_id=24513	migrated from kaize_manual.json
+map	title="B-Project: Netsuretsu*Love Call"	kaize=b-project-3rd-season;kaize_id=	migrated from kaize_manual.json
+map	title="Baka Bakka"	kaize=fools-fools-fools;kaize_id=24511	migrated from kaize_manual.json
+map	title="Bartender: Kami no Glass"	kaize=bartender-shin-anime;kaize_id=	migrated from kaize_manual.json
+map	title="Beastars Final Season"	kaize=beastars-shin-shou;kaize_id=3069	migrated from kaize_manual.json
+map	title="Captain Tsubasa (2018) Season 2: Junior Youth-hen"	kaize=captain-tsubasa-junior-youth-hen;kaize_id=24390	migrated from kaize_manual.json
+map	title="Case 143"	kaize=case-143-japanese-version;kaize_id=24508	migrated from kaize_manual.json
+map	title=Circle	kaize=circle-music;kaize_id=24509	migrated from kaize_manual.json
+map	title="City Hunter Movie: Tenshi no Namida"	kaize=city-hunter-movie;kaize_id=282	migrated from kaize_manual.json
+map	title="Collar x Malice: Deep Cover - Part II"	kaize=collar-x-malice;kaize_id=	migrated from kaize_manual.json
+map	title="Dinner Bell"	kaize=dinner-bell-music;kaize_id=24507	migrated from kaize_manual.json
+map	title="Eternal Boys"	kaize=eikyuu-shounen;kaize_id=5324	migrated from kaize_manual.json
+map	title="Eternal Boys Next Stage"	kaize=eikyuu-shounen-next-stage;kaize_id=24363	migrated from kaize_manual.json
+map	title="Fangkemeng: Bu Yuan Zhi Dao de Fangxing Baokemeng?!"	kaize=cube-shaped-pokemon-on-cubie-island;kaize_id=	migrated from kaize_manual.json
+map	title="Find Your One Way"	kaize=find-your-one-way-music;kaize_id=24526	migrated from kaize_manual.json
+map	title="Float Play"	kaize=float-play-music;kaize_id=24510	migrated from kaize_manual.json
+map	title="Gwijeon Gudam PV"	kaize=ghost-teller-pv;kaize_id=	migrated from kaize_manual.json
+map	title="Hachigatsu no Cinderella Nine: Tsuzuku, Monogatari"	kaize=hachigatsu-no-cinderella-nine-episode-13;kaize_id=1570	migrated from kaize_manual.json
+map	title="Honkai Impact 3rd: Reburn"	kaize=benghuai-3-reburn;kaize_id=	migrated from kaize_manual.json
+map	title="Meogneun Insaeng PV"	kaize=eating-life-pv;kaize_id=	migrated from kaize_manual.json
+map	title="Mugen no Juunin"	kaize=blade-of-the-immortal;kaize_id=8021	migrated from kaize_manual.json
+map	title="Ramen Tenshi Pretty Menma"	kaize=genshiken-2-menma-special;kaize_id=22219	migrated from kaize_manual.json
+map	title="Teosbatbu Sageonilji PV"	kaize=garden-club-detective-squad-pv;kaize_id=	migrated from kaize_manual.json
+map	title="Tusin Jeonsaenggi PV"	kaize=doom-breaker-pv;kaize_id=	migrated from kaize_manual.json
+map	title="Video Girl Ai"	kaize=denei-shoujo-video-girl-ai;kaize_id=	migrated from kaize_manual.json
+map	title="Yeon-ae Haru Jeon Zero"	kaize=a-day-before-us;kaize_id=744	migrated from kaize_manual.json
+map	title="Yume ga Shagandeiru"	kaize=aru-apartment-no-isshitsu;kaize_id=	migrated from kaize_manual.json
+map	title="Yuryeong Geukdan PV"	kaize=ghost-theater-pv;kaize_id=	migrated from kaize_manual.json
+map	title="Zettai 15-byou Animation!"	kaize=gokiburi-taisou;kaize_id=	migrated from kaize_manual.json
+map	title="Heat Guy J: Toriko - Angel"	kaize=heat-guy-j-special;kaize_id=	migrated from kaize_manual.json
+map	title="RUANN: I AM STANDING"	kaize=i-am-standing;kaize_id=24566	migrated from kaize_manual.json
+map	title="Ie Naki Ko Remy Specials"	kaize=ie-naki-ko-remi-ova;kaize_id=11434	migrated from kaize_manual.json
+map	title="Kizutsukedo, Aishiteru."	kaize=it-might-be-painful-but-i-still-love-it;kaize_id=24374	migrated from kaize_manual.json
+
+# --- OtakOtaku (migrated from otakotaku_manual.json) ---
+map	title="25-sai no Joshikousei"	otakotaku=987	migrated from otakotaku_manual.json
+map	title="5-Okunen Button"	otakotaku=2369	migrated from otakotaku_manual.json
+map	title="A.I.C.O. Incarnation"	otakotaku=1045	migrated from otakotaku_manual.json
+map	title="Aikatsu Stars!"	otakotaku=2117	migrated from otakotaku_manual.json
+map	title=Aikatsu!	otakotaku=1466	migrated from otakotaku_manual.json
+map	title=Ajin	otakotaku=202	migrated from otakotaku_manual.json
+map	title="Akiba Meido Sensou"	otakotaku=2373	migrated from otakotaku_manual.json
+map	title="Alice or Alice"	otakotaku=1024	migrated from otakotaku_manual.json
+map	title="Amai Choubatsu: Watashi wa Kanshu Senyou Pet"	otakotaku=1079	migrated from otakotaku_manual.json
+map	title="Ame-iro Cocoa: Side G"	otakotaku=1347	migrated from otakotaku_manual.json
+map	title="Ane Naru Mono"	otakotaku=1705	migrated from otakotaku_manual.json
+map	title=Animegataris	otakotaku=878	migrated from otakotaku_manual.json
+map	title="Ao no Exorcist: Shimane Illuminati-hen"	otakotaku=2633	migrated from otakotaku_manual.json
+map	title="Aria the Animation"	otakotaku=1401	migrated from otakotaku_manual.json
+map	title="Aria the Natural"	otakotaku=1408	migrated from otakotaku_manual.json
+map	title="Aria the Origination"	otakotaku=1607	migrated from otakotaku_manual.json
+map	title="Armed Blue Gunvolt"	otakotaku=774	migrated from otakotaku_manual.json
+map	title="Arslan Senki (TV): Fuujin Ranbu"	otakotaku=345	migrated from otakotaku_manual.json
+map	title="Atasha Kawashiri Kodama da yo: Dangerous Lifehacker no Tadareta Seikatsu"	otakotaku=2081	migrated from otakotaku_manual.json
+map	title="Azur Lane"	otakotaku=1545	migrated from otakotaku_manual.json
+map	title="Bakuman. 2nd Season"	otakotaku=128	migrated from otakotaku_manual.json
+map	title="Bakuman. 3rd Season"	otakotaku=129	migrated from otakotaku_manual.json
+map	title="Bakumatsu Crisis"	otakotaku=1499	migrated from otakotaku_manual.json
+map	title="Beyond the Boundary: Yakusoku no Kizuna"	otakotaku=734	migrated from otakotaku_manual.json
+map	title="Big Order (TV)"	otakotaku=266	migrated from otakotaku_manual.json
+map	title="Big Order"	otakotaku=265	migrated from otakotaku_manual.json
+map	title="Binan Koukou Chikyuu Bouei-bu Happy Kiss!"	otakotaku=1092	migrated from otakotaku_manual.json
+map	title="Binan Koukou Chikyuu Bouei-bu LOVE! LOVE!"	otakotaku=466	migrated from otakotaku_manual.json
+map	title="Binan Koukou Chikyuu Bouei-bu LOVE!"	otakotaku=465	migrated from otakotaku_manual.json
+map	title="Blue Thermal"	otakotaku=2041	migrated from otakotaku_manual.json
+map	title="Boku no Hero Academia the Movie 1: Futari no Hero Specials"	otakotaku=1442	migrated from otakotaku_manual.json
+map	title="Boku no Hero Academia the Movie 1: Futari no Hero"	otakotaku=1111	migrated from otakotaku_manual.json
+map	title="Boku wa Tomodachi ga Sukunai: Yaminabe wa Bishoujo ga Zannen na Nioi"	otakotaku=415	migrated from otakotaku_manual.json
+map	title="Bokura wa Minna Kawai-sou"	otakotaku=99	migrated from otakotaku_manual.json
+map	title="Chuubyou Gekihatsu Boy"	otakotaku=1542	migrated from otakotaku_manual.json
+map	title="Fate/Grand Carnival"	otakotaku=1843	migrated from otakotaku_manual.json
+map	title="Gimai Seikatsu"	otakotaku=2396	migrated from otakotaku_manual.json
+map	title=Gokushufudou	otakotaku=1825	migrated from otakotaku_manual.json
+map	title="Himouto! Umaru-chan OVA"	otakotaku=983	migrated from otakotaku_manual.json
+map	title="Isekai Quartet Movie: Another World"	otakotaku=1982	migrated from otakotaku_manual.json
+map	title="Kiratto Pri☆chan"	otakotaku=1532	migrated from otakotaku_manual.json
+map	title="Koro-sensei Q!"	otakotaku=587	migrated from otakotaku_manual.json
+map	title="Mahoutsukai no Yoru"	otakotaku=2237	migrated from otakotaku_manual.json
+map	title="Meitantei Conan: Keisatsu Gakkou-hen Wild Police Story - Case. Furuya Rei"	otakotaku=2144	migrated from otakotaku_manual.json
+map	title="Nijuuseiki Denki Mokuroku"	otakotaku=1250	migrated from otakotaku_manual.json
+map	title="Ninja Batman"	otakotaku=1091	migrated from otakotaku_manual.json
+map	title="On Air Dekinai!"	otakotaku=2121	migrated from otakotaku_manual.json
+map	title="Sasaki to Pii-chan"	otakotaku=2397	migrated from otakotaku_manual.json
+map	title="Sono Bisque Doll wa Koi wo Suru (Zoku-hen)"	otakotaku=2441	migrated from otakotaku_manual.json
+map	title="Suisei no Freyline: Prologue"	otakotaku=2307	migrated from otakotaku_manual.json
+map	title="Uchuu Senkan Yamato 2202: Ai no Senshi-tachi"	otakotaku=713	migrated from otakotaku_manual.json
+map	title="Watashi ni Tenshi ga Maiorita: Precious Friends"	otakotaku=2093	migrated from otakotaku_manual.json
+map	title="Watashi ni Tenshi ga Maiorita!: Precious Friends"	otakotaku=2093	migrated from otakotaku_manual.json
+map	title="Wave!! Surfing Yappe!! (TV)"	otakotaku=1839	migrated from otakotaku_manual.json
+map	title="Wotaku ni Koi wa Muzukashii OVA"	otakotaku=1379	migrated from otakotaku_manual.json
+map	title="Youjo Senki II"	otakotaku=1972	migrated from otakotaku_manual.json
+map	title="Yuuki Yuuna wa Yuusha de Aru: Washio Sumi no Shou"	otakotaku=871	migrated from otakotaku_manual.json
+
+# --- SilverYasha (migrated from silveryasha_manual.json) ---
+map	title="5-fun de Wakaru: My Hero Academia"	silveryasha=4252	migrated from silveryasha_manual.json
+map	title="7-fun de Wakaru: My Hero Academia!"	silveryasha=4251	migrated from silveryasha_manual.json
+map	title=Aikatsu!	silveryasha=1901	migrated from silveryasha_manual.json
+map	title=Ajin	silveryasha=3553	migrated from silveryasha_manual.json
+map	title="Azur Lane"	silveryasha=727	migrated from silveryasha_manual.json
+map	title="Chunqiu Feng Shen"	silveryasha=3056	migrated from silveryasha_manual.json
+map	title="Chuubyou Gekihatsu Boy"	silveryasha=740	migrated from silveryasha_manual.json
+map	title="Cooking Papa Christmas Special"	silveryasha=1838	migrated from silveryasha_manual.json
+map	title="Dosukoi Sushi Zumou"	silveryasha=2670	migrated from silveryasha_manual.json
+map	title="Douluo Dalu: Chongfan Haotian"	silveryasha=3162	migrated from silveryasha_manual.json
+map	title="Douluo Dalu: Feng Qi Tang Men"	silveryasha=3726	migrated from silveryasha_manual.json
+map	title="Douluo Dalu: Haishen Zhi Guang"	silveryasha=2891	migrated from silveryasha_manual.json
+map	title="Douluo Dalu: Hanhai Qian Kun"	silveryasha=2890	migrated from silveryasha_manual.json
+map	title="Douluo Dalu: Hao Tian Yang Wei"	silveryasha=2886	migrated from silveryasha_manual.json
+map	title="Douluo Dalu: Qian Hua Xi Jin"	silveryasha=2887	migrated from silveryasha_manual.json
+map	title="Douluo Dalu: Shan Yu Yu Lai"	silveryasha=2966	migrated from silveryasha_manual.json
+map	title="Douluo Dalu: Xiaowu Fuhuo"	silveryasha=3368	migrated from silveryasha_manual.json
+map	title="Douluo Dalu: Xiaowu Juebie"	silveryasha=2888	migrated from silveryasha_manual.json
+map	title="Douluo Dalu: Xingdou Xian Ji Pian"	silveryasha=2889	migrated from silveryasha_manual.json
+map	title="Dr. Slump: Arale-chan no Koutsuu Anzen"	silveryasha=3652	migrated from silveryasha_manual.json
+map	title="Dragon Ball Z: The Real 4-D"	silveryasha=1680	migrated from silveryasha_manual.json
+map	title="Fanren Xiu Xian Chuan Zhi Fanren Feng Qi Tian Nan Er"	silveryasha=3268	migrated from silveryasha_manual.json
+map	title="Gundam Build Divers: Battlogue"	silveryasha=2357	migrated from silveryasha_manual.json
+map	title=Hentatsu	silveryasha=1936	migrated from silveryasha_manual.json
+map	title=Irodorimidori	silveryasha=3493	migrated from silveryasha_manual.json
+map	title="King of Prism: Shiny Seven Stars"	silveryasha=1265	migrated from silveryasha_manual.json
+map	title="Kyou kara Maou!"	silveryasha=4153	migrated from silveryasha_manual.json
+map	title="Kyouki Sanmyaku: Naked Peak"	silveryasha=4588	migrated from silveryasha_manual.json
+map	title="Megazone 23"	silveryasha=2749	migrated from silveryasha_manual.json
+map	title="Meitantei Conan: Keisatsu Gakkou-hen Wild Police Story - Case. Furuya Rei"	silveryasha=3370	migrated from silveryasha_manual.json
+map	title="Ningen Kaishuusha"	silveryasha=2911	migrated from silveryasha_manual.json
+map	title=Obsolete	silveryasha=775	migrated from silveryasha_manual.json
+map	title="Renmei Kuugun Koukuu Mahou Ongakutai Luminous Witches OVA"	silveryasha=2433	migrated from silveryasha_manual.json
+map	title="The Big O"	silveryasha=3338	migrated from silveryasha_manual.json
+map	title="Vanitas no Karte: En Route Pour le Gévaudan"	silveryasha=3511	migrated from silveryasha_manual.json
+map	title="Wan Jie Xian Zong 5th Season"	silveryasha=3007	migrated from silveryasha_manual.json
+map	title="Wave!! Surfing Yappe!! (TV)"	silveryasha=2426	migrated from silveryasha_manual.json
+map	title="Wotaku ni Koi wa Muzukashii OVA"	silveryasha=2003	migrated from silveryasha_manual.json
+map	title="Zhu Zhu Xia: Konglong Riji"	silveryasha=1282	migrated from silveryasha_manual.json

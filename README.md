@@ -159,6 +159,20 @@ This leads to mapping discrepancies in several common scenarios:
 * **Split-cours:** Shows broadcast in two separate parts may be merged under one
   entry or split depending on the database's moderation policies.
 
+### Manual overrides
+
+Automation isn't perfect—sometimes two different works share a title and
+get merged, one work gets split in two, or an ID is wrong or missing. You
+can fix those cases in [`database/raw/manual_rules.txt`](database/raw/manual_rules.txt).
+
+Each line holds one rule with tab-separated columns: fill in or clear
+fields (`map`), remove unwanted entries (`drop`), force entries together
+(`merge`), or keep them separate (`keep`). Match entries by title, type,
+season, year, or provider ID—short aliases like `mal` and `ann` work too.
+
+See [database/raw/README.md](database/raw/README.md) for full format
+details and copy-pasteable examples.
+
 ## Featured on
 
 Do you want to integrate AnimeAPI into your project? Or do you want to see how

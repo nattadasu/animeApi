@@ -10,3 +10,11 @@ indent_style = tab
 
 [.github/workflows/**]
 indent_size = 2
+
+# Tab-separated data files: columns are tab-delimited, never spaces.
+[database/raw/manual_rules.txt]
+indent_style = tab
+insert_final_newline = true
+
+[*.tsv]
+indent_style = tab

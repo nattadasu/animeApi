@@ -4,7 +4,6 @@ import csv
 import json
 import pickle
 import re
-import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -13,6 +12,14 @@ import pandas as pd
 import requests
 from alive_progress import alive_bar  # type: ignore
 from const import pprint
+from manual_rules import (
+    ManualRules,
+    keep_split_blocks,
+    load_manual_rules,
+    matches_any,
+    normalize_title_key,
+    selector_matches,
+)
 from prettyprint import Platform, Status
 
 TSV_DTYPES: dict[str, str | type[str]] = {
@@ -178,18 +185,9 @@ def _has_shared_id(a: dict[str, Any], b: dict[str, Any]) -> bool:
     return False
 
 
-def _title_key(title: Any) -> str:
-    """Grouping key: case/diacritic/punctuation-insensitive title.
-
-    ``Sotsugyō`` and ``Sotsugyou`` group together. Grouping alone never
-    merges; `_can_merge` still requires identity evidence.
-    """
-    text = unicodedata.normalize("NFKD", str(title or ""))
-    text = text.encode("ascii", "ignore").decode("ascii").lower()
-    # Fold common long-vowel romanizations: ō (→o) vs ou, ū (→u) vs uu.
-    text = text.replace("ou", "o").replace("uu", "u")
-    key = re.sub(r"[^a-z0-9]+", "", text)
-    return key or str(title or "").casefold()
+# Title grouping key lives with the manual-rules selectors so both stages
+# agree on what "same title" means. Grouping alone never merges.
+_title_key = normalize_title_key
 
 
 def _has_strong_metadata_match(a: dict[str, Any], b: dict[str, Any]) -> bool:
@@ -290,8 +288,69 @@ def _merge_entries(target: dict[str, Any], source: dict[str, Any]) -> list[str]:
     return filled
 
 
+def _apply_manual_maps_and_drops(
+    data: list[dict[str, Any]], rules: ManualRules
+) -> list[dict[str, Any]]:
+    """Apply manual maps, then remove manual drop selectors."""
+    applied = 0
+    for rule in rules.maps:
+        for entry in data:
+            if isinstance(entry, dict) and selector_matches(rule["match"], entry):
+                for key, value in rule["set"].items():
+                    entry[key] = value
+                applied += 1
+    if applied:
+        pprint.print(
+            Platform.SYSTEM,
+            Status.INFO,
+            f"Manual maps applied to {applied} entries",
+        )
+    kept: list[dict[str, Any]] = []
+    for entry in data:
+        dropped_by = next(
+            (r for r in rules.drop if selector_matches(r["match"], entry)), None
+        )
+        if dropped_by is None:
+            kept.append(entry)
+        else:
+            pprint.print(
+                Platform.SYSTEM,
+                Status.WARN,
+                f"Manual drop: {entry.get('title', '<unknown>')} "
+                f"({dropped_by.get('reason', 'no reason given')})",
+            )
+    return kept
+
+
+def _apply_merge_groups(
+    data: list[dict[str, Any]], rules: ManualRules, merge_log: list[str]
+) -> list[dict[str, Any]]:
+    """Merge each manual merge group's entries into its first entry (in place)."""
+    remaining = list(data)
+    for rule in rules.merge_groups:
+        matched = [e for e in remaining if matches_any(rule["entries"], e)]
+        if len(matched) < 2:
+            continue
+        seed = matched[0]
+        for other in matched[1:]:
+            filled = _merge_entries(seed, other)
+            _fill_metadata(seed, other)
+            suffix = f" (+{', '.join(filled)})" if filled else " (no new fields)"
+            merge_log.append(
+                f"{seed.get('title', '<unknown>')}: merged (manual) ← "
+                f"{other.get('title', '<unknown>')}{suffix}"
+            )
+            remaining.remove(other)
+    return remaining
+
+
 def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Deduplicate entries before dumping."""
+    """Apply manual rules, then merge compatible stubs and dedupe IDs."""
+
+    # Manual rules first: maps may change IDs, drops remove entries.
+    rules = load_manual_rules()
+    if not rules.is_empty:
+        data = _apply_manual_maps_and_drops(data, rules)
 
     # --- Pre-merge sorting ---
     # Sort by MyAnimeList ID (ascending, nulls at the end) then title (case-insensitive)
@@ -308,14 +367,17 @@ def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
     data.sort(key=pre_sort_key)
 
-    # --- Phase 1: merge partial stubs by normalized title ---
+    # --- Phase 1: manual merges, then merge partial stubs by normalized title ---
+    merge_log: list[str] = []
+    if rules.merge_groups:
+        data = _apply_merge_groups(data, rules, merge_log)
+
     # Grouping is title-agreement only; _can_merge still gates every pair.
     by_title: dict[str, list[dict[str, Any]]] = {}
     for entry in data:
         by_title.setdefault(_title_key(entry.get("title")), []).append(entry)
 
     merged_data: list[dict[str, Any]] = []
-    merge_log: list[str] = []
     for group in by_title.values():
         if len(group) == 1:
             merged_data.append(group[0])
@@ -329,7 +391,9 @@ def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for entry in group:
             absorbed = False
             for seed in clusters:
-                if _can_merge(seed, entry):
+                if not keep_split_blocks(rules, seed, entry) and _can_merge(
+                    seed, entry
+                ):
                     filled = _merge_entries(seed, entry)
                     _fill_metadata(seed, entry)
                     src_title = entry.get("title", "<unknown>")

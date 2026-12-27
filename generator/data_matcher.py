@@ -691,61 +691,6 @@ class DataMatcher:
 
         return self
 
-    def apply_manual_mappings(self, manual_file: str) -> "DataMatcher":
-        """
-        Apply manual mappings from JSON file to override automated linking.
-
-        :param manual_file: Path to JSON file with manual mappings
-        :return: self for chaining
-        """
-        try:
-            with open(manual_file, "r", encoding="utf-8") as f:
-                manual_link = json.load(f)
-        except FileNotFoundError:
-            return self
-
-        if not manual_link:
-            return self
-
-        with alive_bar(
-            len(manual_link), title="Insert manual mappings", spinner=None
-        ) as bar:  # type: ignore
-            for title, platform_id in manual_link.items():
-                if isinstance(platform_id, list):
-                    platform_id = platform_id[0]
-
-                for aod_item in self.aod_data:
-                    if aod_item["title"] == title:
-                        # If platform_id is a dict (e.g., for kaize/kaize_id), directly update
-                        # Note: Manual mappings use {platform: slug, platform_id: id} format,
-                        # which directly corresponds to aod_item fields
-                        if isinstance(platform_id, dict):
-                            aod_item.update(platform_id)
-                        else:
-                            aod_item.update({self.platform_name: platform_id})
-
-                        self.matched_items.append(
-                            {
-                                "title": title,
-                                self.platform_name: platform_id
-                                if not isinstance(platform_id, dict)
-                                else platform_id.get(self.platform_name),
-                                "anidb": aod_item["anidb"],
-                                "anilist": aod_item["anilist"],
-                                "myanimelist": aod_item["myanimelist"],
-                            }
-                        )
-                        # Remove from unmatched if present
-                        self.unmatched_items = [
-                            item
-                            for item in self.unmatched_items
-                            if item.get("title") != title
-                        ]
-                        break
-                bar()
-
-        return self
-
     def finalize(self) -> list[dict[str, Any]]:
         """
         Finalize linking and return updated AOD data.

@@ -34,7 +34,6 @@ def link_kaize_to_mal(
         matcher.link_by_title("slug")  # Kaize uses "slug" field instead of "title"
         .link_by_slug()
         .link_by_fuzzy(threshold=85)
-        .apply_manual_mappings("database/raw/kaize_manual.json")
         .reintroduce_old_items(aod)  # Reintroduce items lost to slug collision
         .finalize()
     )
@@ -89,7 +88,6 @@ def link_otakotaku_to_mal(
         .link_by_slug()
         .apply_title_transformation(normalize_otakotaku_season)
         .link_by_fuzzy(threshold=90)
-        .apply_manual_mappings("database/raw/otakotaku_manual.json")
         .reintroduce_old_items(aod)
         .finalize()
     )
@@ -120,7 +118,6 @@ def link_silveryasha_to_mal(
         .link_by_title()
         .link_by_slug()
         .link_by_fuzzy(threshold=95)
-        .apply_manual_mappings("database/raw/silveryasha_manual.json")
         .reintroduce_old_items(aod)  # Add reintroduce for consistency
         .finalize()
     )
