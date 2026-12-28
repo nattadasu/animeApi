@@ -88,6 +88,11 @@ class Platform(Enum):
     ANITRAKT = 0xED1C24
     GECKYZZ = 0x4CAF50
 
+    @property
+    def label(self) -> str:
+        """Short log alias (the full enum name crowds out progress bars)."""
+        return "AOD" if self is Platform.ANIMEOFFLINEDATABASE else self.name
+
 
 class Status(Enum):
     """Status color to be used for pretty printing."""
@@ -330,7 +335,7 @@ class PrettyPrint:
         if show_datetime and self.show_time:
             result.append(f" {self._get_time()} ", style="white on #3498db")
             result.append(" ")
-        result.append_text(self._block(platform.name, platform))
+        result.append_text(self._block(platform.label, platform))
         result.append(" ")
         result.append_text(self._block(status.name, status))
         result.append(" ")
