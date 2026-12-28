@@ -2,18 +2,17 @@
 
 import json
 import math
-import os
 import re
 import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
+import const
 import requests as req
 from bs4 import BeautifulSoup, Tag
 from const import (
     FORCE_FETCH_KAIZE,
     GITHUB_DISPATCH,
-    KAIZE_CACHE_MAX_AGE_HOURS,
     NO_FETCH,
 )
 from fake_useragent import FakeUserAgent  # type: ignore
@@ -64,7 +63,6 @@ class Kaize:
         self.email = email
         self.password = password
         self.cookie_jar: dict[str, str] = {}
-        self.total_anime_count: int | None = None
         self.max_pages: int | None = None
         self.session.headers.update(
             {
@@ -115,15 +113,11 @@ class Kaize:
                 return None
             soup = BeautifulSoup(response.text, "html.parser")
             account_div = soup.find("div", {"class": "account"})
-            if account_div:
-                main_div = account_div.find("div", {"class": "main"})
-                if main_div:
-                    # Extract text and clean it (username is between the image div and the caret icon)
-                    text_content = main_div.get_text(strip=True)
-                    # Remove the caret icon text
-                    username = text_content.replace("", "").strip()
-                    return username if username else None
-            return None
+            main_div = (
+                account_div.find("div", {"class": "main"}) if account_div else None
+            )
+            username = main_div.get_text(strip=True).strip() if main_div else ""
+            return username or None
         except (AttributeError, TypeError):
             return None
 
@@ -150,22 +144,25 @@ class Kaize:
         )
         if response.status_code == 302:
             self.update_cookies(response)
-            # Get username from the page
+            # A 302 alone is not proof of sign-in (rejected credentials also
+            # redirect): unsigned sessions hide R18+ titles, so require the
+            # account block to be present before trusting this session.
             username = self.get_logged_in_username()
-            if username:
+            if not username:
                 pprint.print(
-                    Platform.KAIZE, Status.PASS, f"Login successful as {username}"
+                    Platform.KAIZE,
+                    Status.ERR,
+                    "Login failed: session is not signed in (no account block)",
                 )
-            else:
-                pprint.print(Platform.KAIZE, Status.PASS, "Login successful")
+                return False
+            pprint.print(Platform.KAIZE, Status.PASS, f"Login successful as {username}")
             return True
-        else:
-            pprint.print(
-                Platform.KAIZE,
-                Status.ERR,
-                f"Login failed with status code: {response.status_code}",
-            )
-            return False
+        pprint.print(
+            Platform.KAIZE,
+            Status.ERR,
+            f"Login failed with status code: {response.status_code}",
+        )
+        return False
 
     def _session_set(self) -> None:
         """
@@ -283,6 +280,7 @@ class Kaize:
         """
         top_url: str = f"{self.base_url}/anime/top"
         pprint.print(Platform.KAIZE, Status.INFO, "Finding maximum page...")
+        const.KAIZE_TOTAL_RANK = None
         max_valid_page: int = 1  # Page 1 always exists
         steps: list[Step] = [
             Step("thousands", 1000),
@@ -300,9 +298,7 @@ class Kaize:
                 spinner="dots_waves",
             ) as bar:  # type: ignore
                 for i in range(step.iterations):
-                    test_page: int = base + (i * step.factor)
-                    if test_page == 0:
-                        test_page = 1
+                    test_page: int = max(1, base + (i * step.factor))
                     response: req.Response = self.session.get(
                         f"{top_url}?page={test_page}"
                     )
@@ -312,7 +308,7 @@ class Kaize:
                             max_valid_page = test_page
                             total_anime: int | None = self.get_total_entries(response)
                             if total_anime:
-                                self.total_anime_count = total_anime
+                                const.KAIZE_TOTAL_RANK = total_anime
                         bar.text(f"Page {test_page} valid")
                     else:
                         break
@@ -325,19 +321,6 @@ class Kaize:
             f"Maximum page found: {self.max_pages}",
         )
         return self.max_pages
-
-    def pages(self, media: Literal["anime", "manga"] = "anime") -> int:
-        """
-        Get the total pages
-
-        :param media: The media, defaults to 'anime'
-        :type media: Literal['anime', 'manga'], optional
-        :raises ConnectionError: Unable to connect to kaize.io
-        :return: The total pages
-        :rtype: int
-        """
-        # Use the new find_max_page method
-        return self.find_max_page()
 
     def _get_data_index(
         self, page: int, media: Literal["anime", "manga"] = "anime"
@@ -379,6 +362,16 @@ class Kaize:
             )
         return result
 
+    @staticmethod
+    def _load_cache(file_path: str) -> list[dict[str, Any]] | None:
+        """Load cached kaize.json, or None if missing/unreadable/not a list."""
+        try:
+            with open(file_path, "r", encoding="utf-8") as file:
+                data = json.load(file)
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, list) else None
+
     def get_anime(self) -> list[dict[str, Any]]:
         """
         Get complete anime data
@@ -395,61 +388,62 @@ class Kaize:
                 Status.NOTICE,
                 "NO_FETCH is set, loading local Kaize cache",
             )
-            try:
-                with open(file_path, "r", encoding="utf-8") as file:
-                    anime_data = json.load(file)
-            except FileNotFoundError:
+            cached_data = self._load_cache(file_path)
+            if cached_data is None:
                 pprint.print(
                     Platform.KAIZE,
                     Status.ERR,
                     "Local Kaize cache not found, skipping Kaize",
                 )
                 return []
-            anime_data.sort(key=lambda x: x["title"])  # type: ignore
-            return anime_data
-        # Freshness comes from a committed fetch timestamp, not file mtime
-        # (git checkout resets mtime, which would always look "fresh").
-        fetched_at_path = f"{file_path}.fetched_at"
-        age_hours: float | None = None
-        if os.path.exists(file_path) and os.path.exists(fetched_at_path):
-            try:
-                with open(fetched_at_path) as ts_file:
-                    age_hours = (time.time() - float(ts_file.read().strip())) / 3600
-            except (OSError, ValueError):
-                age_hours = None
-        if (
-            not FORCE_FETCH_KAIZE
-            and age_hours is not None
-            and age_hours < KAIZE_CACHE_MAX_AGE_HOURS
-        ):
-            pprint.print(
-                Platform.KAIZE,
-                Status.NOTICE,
-                f"Kaize cache is {age_hours:.1f}h old "
-                f"(<{KAIZE_CACHE_MAX_AGE_HOURS}h), loading local file",
-            )
-            with open(file_path, "r", encoding="utf-8") as file:
-                anime_data = json.load(file)
-            anime_data.sort(key=lambda x: x["title"])  # type: ignore
-            return anime_data
+            cached_data.sort(key=lambda x: x["title"])  # type: ignore
+            return cached_data
+        # Stored watermark: number of cached entries. The live watermark is
+        # probed below (const.KAIZE_TOTAL_RANK); a re-scrape happens only
+        # when upstream has grown past the stored count.
+        cached_data = self._load_cache(file_path)
         try:
             if GITHUB_DISPATCH and not FORCE_FETCH_KAIZE:
                 raise ConnectionError(
                     "Manual workflow dispatch is configured to use local cache"
                 )
             self._session_set()
-            pages = self.pages()
+            pages = self.find_max_page()
+            live_total = const.KAIZE_TOTAL_RANK
+            if (
+                not FORCE_FETCH_KAIZE
+                and cached_data is not None
+                and (live_total is None or live_total <= len(cached_data))
+            ):
+                pprint.print(
+                    Platform.KAIZE,
+                    Status.PASS,
+                    f"Kaize cache is current (upstream total rank {live_total}, "
+                    f"stored {len(cached_data)}), loading local file",
+                )
+                cached_data.sort(key=lambda x: x["title"])  # type: ignore
+                return cached_data
             with pprint.progress_bar(
                 pages, title="Getting data", platform=Platform.KAIZE, spinner=None
             ) as bar:  # type: ignore
                 for page in range(1, pages + 1):
                     anime_data.extend(self._get_data_index(page))
                     bar()
+            # Hardening: never overwrite a good cache with a guest-filtered
+            # or incomplete scrape (unsigned sessions hide R18+ titles).
+            if not self.get_logged_in_username():
+                raise ConnectionError(
+                    "Kaize session lost during scrape (not signed in); "
+                    "refusing to overwrite cache"
+                )
+            if live_total is not None and len(anime_data) < live_total - 50:
+                raise ConnectionError(
+                    f"Kaize scrape incomplete: got {len(anime_data)} entries, "
+                    f"upstream total rank {live_total}; refusing to overwrite cache"
+                )
             with open(file_path, "w", encoding="utf-8") as file:
                 anime_data.sort(key=lambda x: x["title"])  # type: ignore
                 json.dump(anime_data, file)
-            with open(fetched_at_path, "w", encoding="utf-8") as ts_file:
-                ts_file.write(str(time.time()))
             pprint.print(
                 Platform.KAIZE,
                 Status.PASS,
@@ -471,10 +465,9 @@ class Kaize:
                 Status.WARN,
                 "Unable to get data, loading from local file",
             )
-            try:
-                with open(file_path, "r", encoding="utf-8") as file:
-                    anime_data = json.load(file)
-            except FileNotFoundError:
+            if cached_data is not None:
+                anime_data = cached_data
+            else:
                 pprint.print(
                     Platform.KAIZE,
                     Status.ERR,

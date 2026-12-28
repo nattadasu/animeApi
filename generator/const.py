@@ -22,8 +22,12 @@ FORCE_FETCH_HIKKA = os.getenv("FORCE_FETCH_HIKKA", "").lower() in ("true", "1", 
 FORCE_FETCH_KAIZE = os.getenv("FORCE_FETCH_KAIZE", "").lower() in ("true", "1", "yes")
 """Force a live Kaize scrape; cache fallback on error"""
 
-KAIZE_CACHE_MAX_AGE_HOURS = int(os.getenv("KAIZE_CACHE_MAX_AGE_HOURS", "24"))
-"""Max age (hours) of cached kaize.json before a live re-scrape is attempted"""
+KAIZE_TOTAL_RANK: int | None = None
+"""Upstream Kaize total (rank of the last entry), captured by probing this run.
+
+In-memory only: the durable stored count is ``len(database/raw/kaize.json)``.
+A live re-scrape is invoked only when this exceeds the stored count.
+"""
 
 FORCE_FETCH_OTAKOTAKU = os.getenv("FORCE_FETCH_OTAKOTAKU", "").lower() in (
     "true",
