@@ -5,7 +5,6 @@ import io
 import json
 import os
 import subprocess
-import time
 from typing import Any
 
 import requests
@@ -13,6 +12,32 @@ from aod_entry import AodEntry
 from const import NO_FETCH, pprint
 from downloader import Downloader
 from prettyprint import Platform, Status
+
+_GECKYZZ_INT_FIELDS = {
+    "myanimelist",
+    "anidb",
+    "anilist",
+    "animenewsnetwork",
+    "anisearch",
+    "annict",
+    "kaize_id",
+    "kitsu",
+    "letterboxd_uid",
+    "livechart",
+    "nautiljon_id",
+    "otakotaku",
+    "shikimori",
+    "shoboi",
+    "silveryasha",
+    "simkl",
+    "themoviedb",
+    "themoviedb_season_id",
+    "thetvdb",
+    "thetvdb_season_id",
+    "trakt",
+    "trakt_season",
+    "trakt_season_id",
+}
 
 
 def get_anime_offline_database() -> dict[str, Any]:
@@ -248,6 +273,106 @@ def get_fribb_animelists() -> list[dict[str, Any]]:
     return data
 
 
+def _is_valid_geckyzz_tsv(content: str) -> bool:
+    """Header sanity check before a download may overwrite the cache."""
+    if not content.strip():
+        return False
+    header = content.splitlines()[0].split("\t")
+    return "title" in header and "myanimelist" in header
+
+
+def _load_cached_geckyzz(cache_path: str) -> str | None:
+    """Load cached geckyzz-map.tsv, or None if missing/unreadable."""
+    try:
+        with open(cache_path, "r", encoding="utf-8") as cache_file:
+            return cache_file.read()
+    except OSError:
+        return None
+
+
+def _download_geckyzz_tsv(url: str, cache_path: str) -> str | None:
+    """Download and cache Geckyzz mappings; None on failure/invalid payload."""
+    headers = {
+        # Identify honestly. CI allowlisting uses the token below.
+        "User-Agent": "AnimeAPI/3.0 (github.com/nattadasu/animeApi)",
+        "Accept": "text/tab-separated-values, text/plain;q=0.9",
+    }
+    # Optional CI token header for edge allowlisting; inert when unset.
+    ci_token = os.environ.get("GECKYZZ_CI_TOKEN")
+    if ci_token:
+        headers["X-Geckyzz-CI-Token"] = ci_token
+    try:
+        # Plain requests: cloudscraper gets 403s from geckyzz.my.id in
+        # CI; log failures loudly instead of silently using stale cache.
+        response = requests.get(url, headers=headers, timeout=30)
+        response.raise_for_status()
+        content = response.text
+    except Exception as err:  # noqa: BLE001
+        pprint.print(
+            Platform.GECKYZZ,
+            Status.ERR,
+            f"Geckyzz download failed: {err}",
+        )
+        return None
+    if not _is_valid_geckyzz_tsv(content):
+        pprint.print(
+            Platform.GECKYZZ,
+            Status.ERR,
+            "Geckyzz download returned empty/invalid TSV; keeping cached mappings",
+        )
+        return None
+    try:
+        with open(cache_path, "w", encoding="utf-8") as cache_file:
+            cache_file.write(content)
+    except OSError as err:
+        pprint.print(
+            Platform.GECKYZZ,
+            Status.WARN,
+            f"Geckyzz mappings downloaded but cache write failed: {err}",
+        )
+    else:
+        pprint.print(
+            Platform.GECKYZZ,
+            Status.PASS,
+            "Geckyzz mappings downloaded successfully",
+        )
+    return content
+
+
+def _parse_geckyzz_tsv(tsv_content: str) -> list[dict[str, Any]]:
+    """Parse geckyzz-map.tsv content into typed mapping dicts."""
+    rows = list(csv.DictReader(io.StringIO(tsv_content), delimiter="\t"))
+    data: list[dict[str, Any]] = []
+    with pprint.progress_bar(
+        len(rows),
+        title="Parsing Geckyzz mappings",
+        platform=Platform.GECKYZZ,
+        spinner=None,
+    ) as bar:  # type: ignore
+        for row in rows:
+            item: dict[str, Any] = {}
+            for key, val in row.items():
+                if val == "" or val is None:
+                    item[key] = None
+                elif key in _GECKYZZ_INT_FIELDS:
+                    try:
+                        item[key] = int(val)
+                    except ValueError:
+                        item[key] = val
+                elif key == "trakt_may_invalid":
+                    item[key] = val.lower() == "true" or val == "1"
+                else:
+                    item[key] = val
+            data.append(item)
+            bar()
+    pprint.print(
+        Platform.GECKYZZ,
+        Status.PASS,
+        "Geckyzz mappings data retrieved and parsed successfully",
+    )
+    return data
+
+
 def get_geckyzz_mappings() -> list[dict[str, Any]]:
     """
     Get info from Geckyzz's mapping extension (geckyzz-map.tsv)
@@ -266,115 +391,23 @@ def get_geckyzz_mappings() -> list[dict[str, Any]]:
             "NO_FETCH is set, loading cached Geckyzz mappings",
         )
     else:
-        try:
-            # Plain requests: cloudscraper gets 403s from geckyzz.my.id in
-            # CI; log failures loudly instead of silently using stale cache.
-            headers = {
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/131.0.0.0 Safari/537.36"
-                ),
-                "Accept": "text/tab-separated-values, text/plain;q=0.9",
-            }
-            # Optional CI token header for edge allowlisting; inert when unset.
-            ci_token = os.environ.get("GECKYZZ_CI_TOKEN")
-            if ci_token:
-                headers["X-Geckyzz-CI-Token"] = ci_token
-            response = requests.get(url, headers=headers, timeout=30)
-            response.raise_for_status()
-            tsv_content = response.text
-            with open(cache_path, "w", encoding="utf-8") as cache_file:
-                cache_file.write(tsv_content)
-            pprint.print(
-                Platform.GECKYZZ,
-                Status.PASS,
-                "Geckyzz mappings downloaded successfully",
-            )
-        except Exception as err:  # noqa: BLE001
-            pprint.print(
-                Platform.GECKYZZ,
-                Status.ERR,
-                f"Geckyzz download failed: {err}",
-            )
+        tsv_content = _download_geckyzz_tsv(url, cache_path)
 
     if tsv_content is None:
-        try:
-            with open(cache_path, "r", encoding="utf-8") as cache_file:
-                tsv_content = cache_file.read()
-            age_days = (time.time() - os.path.getmtime(cache_path)) / 86400
-            pprint.print(
-                Platform.GECKYZZ,
-                Status.WARN,
-                f"Using cached Geckyzz mappings ({age_days:.1f} days old); "
-                "overrides may be stale",
-            )
-        except FileNotFoundError:
+        tsv_content = _load_cached_geckyzz(cache_path)
+        if tsv_content is None:
             pprint.print(
                 Platform.GECKYZZ,
                 Status.ERR,
                 "No cached Geckyzz mappings available, skipping Geckyzz",
             )
             return []
-    reader = csv.DictReader(io.StringIO(tsv_content), delimiter="\t")
-    rows = list(reader)
-    data: list[dict[str, Any]] = []
-
-    int_fields = {
-        "myanimelist",
-        "anidb",
-        "anilist",
-        "animenewsnetwork",
-        "anisearch",
-        "annict",
-        "kaize_id",
-        "kitsu",
-        "letterboxd_uid",
-        "livechart",
-        "nautiljon_id",
-        "otakotaku",
-        "shikimori",
-        "shoboi",
-        "silveryasha",
-        "simkl",
-        "themoviedb",
-        "themoviedb_season_id",
-        "thetvdb",
-        "thetvdb_season_id",
-        "trakt",
-        "trakt_season",
-        "trakt_season_id",
-    }
-
-    with pprint.progress_bar(
-        len(rows),
-        title="Parsing Geckyzz mappings",
-        platform=Platform.GECKYZZ,
-        spinner=None,
-    ) as bar:  # type: ignore
-        for row in rows:
-            item = {}
-            for key, val in row.items():
-                if val == "" or val is None:
-                    item[key] = None
-                elif key in int_fields:
-                    try:
-                        item[key] = int(val)
-                    except ValueError:
-                        item[key] = val
-                elif key == "trakt_may_invalid":
-                    item[key] = val.lower() == "true" or val == "1"
-                else:
-                    item[key] = val
-            data.append(item)
-            bar()
-
-    pprint.print(
-        Platform.GECKYZZ,
-        Status.PASS,
-        "Geckyzz mappings data retrieved and parsed successfully",
-    )
-    return data
+        pprint.print(
+            Platform.GECKYZZ,
+            Status.WARN,
+            "Using cached Geckyzz mappings; overrides may be stale",
+        )
+    return _parse_geckyzz_tsv(tsv_content)
 
 
 def simplify_aod_data(aod: dict[str, Any]) -> list[dict[str, Any]]:
