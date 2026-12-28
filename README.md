@@ -244,7 +244,7 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 27 December 2026 11:32:08 UTC
+Last updated: 28 December 2026 14:25:27 UTC
 <!-- /updated -->
 
 <!-- counters -->
@@ -265,7 +265,7 @@ Last updated: 27 December 2026 11:32:08 UTC
 | MyAnimeList        |     31237 |
 | Nautiljon          |      8961 |
 | Notify.moe         |     16759 |
-| Otak Otaku         |      3166 |
+| Otak Otaku         |      3168 |
 | Shikimori          |     31237 |
 | Shoboi/Syobocal    |      6368 |
 | Silver Yasha       |      5446 |
@@ -517,8 +517,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1798371128,
-    "iso": "2026-12-27T11:32:08.912409+00:00"
+    "timestamp": 1798467927,
+    "iso": "2026-12-28T14:25:27.997884+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -559,7 +559,7 @@ GET /status
     "myanimelist": 31237,
     "nautiljon": 8961,
     "notify": 16759,
-    "otakotaku": 3166,
+    "otakotaku": 3168,
     "shikimori": 31237,
     "shoboi": 6368,
     "silveryasha": 5446,
@@ -651,7 +651,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/27/2026 11:32:08 UTC
+Updated on 12/28/2026 14:25:27 UTC
 ```
 <!-- /updated-txt -->
 
