@@ -382,12 +382,11 @@ def _apply_manual_maps_and_drops(
                     entry[key] = value
                 applied += 1
                 break  # one entry per map rule, like the legacy manuals
-    if applied:
-        pprint.print(
-            Platform.SYSTEM,
-            Status.INFO,
-            f"Manual maps applied to {applied} entries",
-        )
+    pprint.print(
+        Platform.SYSTEM,
+        Status.INFO,
+        f"Manual maps applied to {applied} entries",
+    )
     kept: list[dict[str, Any]] = []
     for entry in data:
         dropped_by = next(
@@ -433,6 +432,11 @@ def deduplicate_entries(data: list[dict[str, Any]]) -> list[dict[str, Any]]:
     # Manual rules first: maps may change IDs, drops remove entries.
     rules = load_manual_rules()
     if not rules.is_empty:
+        pprint.print(
+            Platform.SYSTEM,
+            Status.INFO,
+            "Applying manual maps and drops",
+        )
         data = _apply_manual_maps_and_drops(data, rules)
 
     # --- Pre-merge sorting ---
