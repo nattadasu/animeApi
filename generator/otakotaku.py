@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: MIT
 
 import json
-import os
-from datetime import UTC, datetime
 from typing import Any
 
 import requests as req
@@ -74,23 +72,48 @@ class OtakOtaku:
         if not response:
             raise ConnectionError("Failed to connect to otakotaku.com")
         soup = BeautifulSoup(response.text, "html.parser")
-        link = soup.find("div", class_="anime-img")
-        if not isinstance(link, Tag):
-            pprint.print(Platform.OTAKOTAKU, Status.ERR, "Failed to get latest anime")
-            return 0
-        link = link.find("a")
-        if not isinstance(link, Tag):
-            pprint.print(Platform.OTAKOTAKU, Status.ERR, "Failed to get latest anime")
-            return 0
-        href = link.get("href")
-        if not href:
-            pprint.print(Platform.OTAKOTAKU, Status.ERR, "Failed to get latest anime")
-            return 0
+        div = soup.find("div", class_="anime-img")
+        anchor = div.find("a") if isinstance(div, Tag) else None
+        href = anchor.get("href") if isinstance(anchor, Tag) else None
         if isinstance(href, list):
-            href = href[0]
-        anime_id = href.rstrip("/").split("/")[-2]
+            href = href[0] if href else None
+        try:
+            anime_id = int(href.rstrip("/").split("/")[-2]) if href else 0
+        except (ValueError, IndexError):
+            anime_id = 0
+        if not anime_id:
+            pprint.print(Platform.OTAKOTAKU, Status.ERR, "Failed to get latest anime")
+            return 0
         pprint.print(Platform.OTAKOTAKU, Status.PASS, f"Latest anime id: {anime_id}")
-        return int(anime_id)
+        return anime_id
+
+    @staticmethod
+    def _int_or_none(value: Any) -> int | None:
+        """Best-effort int conversion; None for missing/non-numeric values."""
+        if value is None or value == "":
+            return None
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _load_cache(file_path: str) -> list[dict[str, Any]] | None:
+        """Load cached otakotaku.json, or None if missing/unreadable/not a list."""
+        try:
+            with open(file_path, "r", encoding="utf-8") as file:
+                data = json.load(file)
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, list) else None
+
+    @staticmethod
+    def _stored_latest(cache: list[dict[str, Any]]) -> int:
+        """Watermark: highest OtakOtaku id present in the cache (0 if none).
+
+        Cache ids are ints written by _get_data; missing/None count as 0.
+        """
+        return max(((entry.get("otakotaku") or 0) for entry in cache), default=0)
 
     def _get_data(self, anime_id: int) -> dict[str, Any] | None:
         """
@@ -107,30 +130,25 @@ class OtakOtaku:
         if not response:
             raise ConnectionError("Failed to connect to otakotaku.com")
         json_: dict[str, Any] = response.json()
-        if not json_:
+        data = json_.get("data") if isinstance(json_, dict) else None
+        if not data:
             return None
-        data: dict[str, Any] = json_["data"]
-        mal: str | int | None = data.get("`mal_id_anime", None)
-        if mal:
-            mal = int(mal)
-        apla = data.get("ap_id_anime", None)
-        if apla:
-            apla = int(apla)
-        anidb = data.get("anidb_id_anime", None)
-        if anidb:
-            anidb = int(anidb)
-        ann = data.get("ann_id_anime", None)
-        if ann:
-            ann = int(ann)
-        title = data["judul_anime"]
-        title = title.replace("&quot;", '"')
+        otakotaku_id = self._int_or_none(data.get("id_anime"))
+        title = data.get("judul_anime")
+        if otakotaku_id is None or not title:
+            return None
+        title = str(title).replace("&quot;", '"')
         result: dict[str, str | int | None] = {
-            "otakotaku": int(data["id_anime"]),
+            "otakotaku": otakotaku_id,
             "title": title,
-            "myanimelist": mal,
-            "animeplanet": apla,
-            "anidb": anidb,
-            "animenewsnetwork": ann,
+            # The plain key is correct; the backtick variant is kept for
+            # payloads that still carry the historical typo.
+            "myanimelist": self._int_or_none(
+                data.get("mal_id_anime") or data.get("`mal_id_anime")
+            ),
+            "animeplanet": self._int_or_none(data.get("ap_id_anime")),
+            "anidb": self._int_or_none(data.get("anidb_id_anime")),
+            "animenewsnetwork": self._int_or_none(data.get("ann_id_anime")),
             # Preserve release metadata (English keys) for sequel-aware matching
             "start_air": data.get("mulai_tayang"),
             "premiere_year": data.get("tahun_perdana"),
@@ -147,19 +165,23 @@ class OtakOtaku:
         :rtype: list[dict[str, Any]]
         """
         file_path = "database/raw/otakotaku.json"
-        anime_list: list[dict[str, Any]] = []
-        latest_file_path = "database/raw/_latest_otakotaku.txt"
-        if os.path.exists(file_path):
-            with open(file_path, "r", encoding="utf-8") as file:
-                anime_list = json.load(file)
+        cached_data = self._load_cache(file_path)
         if NO_FETCH:
             pprint.print(
                 Platform.OTAKOTAKU,
                 Status.NOTICE,
                 "NO_FETCH is set, loading local OtakOtaku cache",
             )
-            anime_list.sort(key=lambda x: x["title"])  # type: ignore
-            return anime_list
+            if cached_data is None:
+                pprint.print(
+                    Platform.OTAKOTAKU,
+                    Status.ERR,
+                    "Local file not found, skipping OtakOtaku",
+                )
+                return []
+            cached_data.sort(key=lambda x: x["title"])  # type: ignore
+            return cached_data
+        anime_list: list[dict[str, Any]] = []
         try:
             if GITHUB_DISPATCH and not FORCE_FETCH_OTAKOTAKU:
                 raise ConnectionError(
@@ -168,31 +190,31 @@ class OtakOtaku:
             latest_id = self.get_latest_anime()
             if not latest_id:
                 raise ConnectionError("Failed to connect to otakotaku.com")
-            if (
-                datetime.now(tz=UTC).day not in [1, 15]
-                and len(anime_list) > 0
-                and os.path.exists(latest_file_path)
-                and not FORCE_FETCH_OTAKOTAKU
-            ):
-                with open(latest_file_path, "r", encoding="utf-8") as file:
-                    latest = int(file.read().strip())
-                if latest == latest_id:
-                    pprint.print(
-                        Platform.OTAKOTAKU,
-                        Status.PASS,
-                        "Data is up to date, loading from local file",
-                    )
-                    return anime_list
-                latest = latest + 1
-                loop = latest_id - latest + 1
-            else:
-                anime_list = []  # remove possible duplicate
-                latest = 1
-                loop = latest_id
+            # Stored watermark: highest id already in cache (no sidecar).
+            stored = self._stored_latest(cached_data) if cached_data else 0
+            if not FORCE_FETCH_OTAKOTAKU and cached_data and latest_id <= stored:
+                pprint.print(
+                    Platform.OTAKOTAKU,
+                    Status.PASS,
+                    f"Data is up to date (latest {latest_id}, stored {stored}), "
+                    "loading local file",
+                )
+                cached_data.sort(key=lambda x: x["title"])  # type: ignore
+                return cached_data
+            start = (
+                1
+                if FORCE_FETCH_OTAKOTAKU or not cached_data or stored == 0
+                else stored + 1
+            )
+            anime_list = [] if start == 1 else list(cached_data or [])
+            before = len(anime_list)
             with pprint.progress_bar(
-                loop, title="Getting data", platform=Platform.OTAKOTAKU, spinner=None
+                latest_id - start + 1,
+                title="Getting data",
+                platform=Platform.OTAKOTAKU,
+                spinner=None,
             ) as bar:  # type: ignore
-                for anime_id in range(latest, latest_id + 1):
+                for anime_id in range(start, latest_id + 1):
                     data_index = self._get_data(anime_id)
                     if not data_index:
                         pprint.print(
@@ -201,14 +223,16 @@ class OtakOtaku:
                             f"Failed to get data index for anime id: {anime_id},"
                             " data may be empty or invalid",
                         )
-                        bar()
-                        continue
-                    anime_list.append(data_index)
+                    else:
+                        anime_list.append(data_index)
                     bar()
-            with open(latest_file_path, "w", encoding="utf-8") as file:
-                file.write(str(latest_id))
+            if len(anime_list) == before:
+                raise ConnectionError(
+                    f"Failed to fetch any OtakOtaku entries in range "
+                    f"{start}..{latest_id}; refusing to overwrite cache"
+                )
+            anime_list.sort(key=lambda x: x["title"])  # type: ignore
             with open(file_path, "w", encoding="utf-8") as file:
-                anime_list.sort(key=lambda x: x["title"])  # type: ignore
                 json.dump(anime_list, file)
             pprint.print(
                 Platform.OTAKOTAKU, Status.PASS, f"Total anime data: {len(anime_list)}"
@@ -231,10 +255,9 @@ class OtakOtaku:
                 Status.WARN,
                 "Using local file",
             )
-            try:
-                with open(file_path, "r", encoding="utf-8") as file:
-                    anime_list = json.load(file)
-            except FileNotFoundError:
+            if cached_data is not None:
+                anime_list = cached_data
+            else:
                 pprint.print(
                     Platform.OTAKOTAKU,
                     Status.ERR,
