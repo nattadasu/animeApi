@@ -59,7 +59,9 @@ def _with_season(
     if season is not None:
         sql += " AND trakt_season = ?"
         params += (season,)
-    return f"{sql} ORDER BY row_index ASC LIMIT 1", params
+    # Order by title, not row_index: row_index is a frozen surrogate
+    # (see scripts/d1_sync.py), so its order depends on sync history.
+    return f"{sql} ORDER BY title COLLATE NOCASE ASC, row_index ASC LIMIT 1", params
 
 
 def _query_for_lookup(
@@ -72,14 +74,14 @@ def _query_for_lookup(
             return None
         sql = (
             f"SELECT payload FROM anime_data WHERE {platform} = ? "
-            "ORDER BY row_index DESC LIMIT 1"
+            "ORDER BY title COLLATE NOCASE DESC, row_index DESC LIMIT 1"
         )
         return sql, (parsed_id,)
 
     if platform in _TEXT_SIMPLE_COLUMNS:
         sql = (
             f"SELECT payload FROM anime_data WHERE {platform} = ? "
-            "ORDER BY row_index DESC LIMIT 1"
+            "ORDER BY title COLLATE NOCASE DESC, row_index DESC LIMIT 1"
         )
         return sql, (platform_id,)
 
@@ -90,14 +92,15 @@ def _query_for_lookup(
                 "SELECT payload FROM anime_data "
                 "WHERE letterboxd_slug = ? OR letterboxd_lid = ? OR letterboxd_uid = ? "
                 "ORDER BY CASE WHEN letterboxd_slug = ? THEN 0 "
-                "WHEN letterboxd_lid = ? THEN 1 ELSE 2 END, row_index DESC LIMIT 1"
+                "WHEN letterboxd_lid = ? THEN 1 ELSE 2 END, "
+                "title COLLATE NOCASE DESC, row_index DESC LIMIT 1"
             )
             return sql, (platform_id, platform_id, uid, platform_id, platform_id)
         sql = (
             "SELECT payload FROM anime_data "
             "WHERE letterboxd_slug = ? OR letterboxd_lid = ? "
             "ORDER BY CASE WHEN letterboxd_slug = ? THEN 0 ELSE 1 END, "
-            "row_index DESC LIMIT 1"
+            "title COLLATE NOCASE DESC, row_index DESC LIMIT 1"
         )
         return sql, (platform_id, platform_id, platform_id)
 
