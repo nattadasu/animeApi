@@ -2,11 +2,12 @@ name: "Validate Manual Rules"
 
 on:
   pull_request:
+    branches:
+      - v3
     paths:
       - "database/raw/manual_rules.txt"
       - "generator/manual_rules.py"
       - "scripts/validate_manual_rules.py"
-      - ".github/workflows/validate-manual-rules.yaml"
   push:
     branches:
       - v3
@@ -14,7 +15,10 @@ on:
       - "database/raw/manual_rules.txt"
       - "generator/manual_rules.py"
       - "scripts/validate_manual_rules.py"
-      - ".github/workflows/validate-manual-rules.yaml"
+
+concurrency:
+  group: validate-manual-rules-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
