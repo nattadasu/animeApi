@@ -50,9 +50,22 @@ class Hikka:
         :rtype: Response
         """
         resp = self.session.post(url, json=data)
-        if resp.status_code != 200:
-            resp.raise_for_status()
+        resp.raise_for_status()
         return resp
+
+    @staticmethod
+    def _load_cache(file_path: str) -> list[dict[str, Any]] | None:
+        """Load cached hikka.json, or None if missing/unreadable/not a list."""
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, list) else None
+
+    @staticmethod
+    def _sort_data(anime_data: list[dict[str, Any]]) -> None:
+        anime_data.sort(key=lambda x: x.get("title_en", "") or "")
 
     def get_animes(self) -> list[dict[str, Any]]:
         """
@@ -64,6 +77,7 @@ class Hikka:
         """
         anime_data: list[dict[str, Any]] = []
         file_path = "database/raw/hikka.json"
+        cached_data = self._load_cache(file_path)
 
         if NO_FETCH:
             pprint.print(
@@ -71,16 +85,13 @@ class Hikka:
                 Status.NOTICE,
                 "NO_FETCH is set, loading local Hikka cache",
             )
-            try:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    anime_data = json.load(f)
-                anime_data.sort(key=lambda x: x.get("title_en", "") or "")
-                return anime_data
-            except FileNotFoundError:
+            if cached_data is None:
                 pprint.print(
                     Platform.HIKKA, Status.ERR, "Local file not found, skipping Hikka"
                 )
                 return []
+            self._sort_data(cached_data)
+            return cached_data
 
         try:
             if (
@@ -114,10 +125,15 @@ class Hikka:
 
             page_size = 100  # Maximum allowed by Hikka API
             response = self._post(f"{self.base_url}/anime?page=1&size=1", payload)
-            data = response.json()
-            pagination = data.get("pagination", {})
-
-            total_anime = pagination.get("total", 0)
+            pagination = response.json().get("pagination") or {}
+            try:
+                total_anime = int(pagination.get("total") or 0)
+            except (TypeError, ValueError):
+                total_anime = 0
+            if total_anime <= 0:
+                raise ConnectionError(
+                    "Hikka API returned no total count; refusing to overwrite cache"
+                )
             # pagination["pages"] used size=1; re-derive from page_size.
             total_pages = (total_anime + page_size - 1) // page_size
 
@@ -127,53 +143,52 @@ class Hikka:
                 f"Found {total_anime} anime across {total_pages} pages (page size: {page_size})",
             )
 
-            page = 1
-
+            incomplete_page: int | None = None
             with pprint.progress_bar(
                 total_anime,
                 title="Getting anime from Hikka API",
                 platform=Platform.HIKKA,
                 spinner=None,
             ) as bar:  # type: ignore
-                while page <= total_pages:
+                for page in range(1, total_pages + 1):
+                    sleep(0.5)  # Rate limiting between requests
                     try:
-                        sleep(0.5)  # Rate limiting between requests
-
-                        url = f"{self.base_url}/anime?page={page}&size={page_size}"
-                        response = self._post(url, payload)
-                        data = response.json()
-
-                        items = data.get("list", [])
-
-                        if not items:
-                            break
-
-                        for item in items:
-                            # Only include if we have both slug and mal_id for matching
-                            slug = item.get("slug")
-                            mal_id = item.get("mal_id")
-
-                            if slug and mal_id:
-                                anime_data.append(
-                                    {
-                                        "slug": slug,
-                                        "mal_id": mal_id,
-                                        "title_ja": item.get("title_ja"),
-                                        "title_en": item.get("title_en"),
-                                        "title_ua": item.get("title_ua"),
-                                    }
-                                )
-
-                        bar(len(items))
-                        page += 1
-
+                        data = self._post(
+                            f"{self.base_url}/anime?page={page}&size={page_size}",
+                            payload,
+                        ).json()
                     except HTTPError as e:
-                        if e.response.status_code == 404:
+                        if e.response is not None and e.response.status_code == 404:
+                            incomplete_page = page
                             break
                         raise
+                    items = data.get("list") or []
+                    if not items:
+                        incomplete_page = page
+                        break
+                    for item in items:
+                        # Only include if we have both slug and mal_id for matching
+                        slug = item.get("slug")
+                        mal_id = item.get("mal_id")
+                        if slug and mal_id:
+                            anime_data.append(
+                                {
+                                    "slug": slug,
+                                    "mal_id": mal_id,
+                                    "title_ja": item.get("title_ja"),
+                                    "title_en": item.get("title_en"),
+                                    "title_ua": item.get("title_ua"),
+                                }
+                            )
+                    bar(len(items))
 
-            # Sort by title for consistency
-            anime_data.sort(key=lambda x: x.get("title_en", "") or "")
+            if incomplete_page is not None:
+                raise ConnectionError(
+                    f"Hikka pagination incomplete at page {incomplete_page}"
+                    f"/{total_pages}; refusing to overwrite cache"
+                )
+
+            self._sort_data(anime_data)
 
             with open(file_path, "w", encoding="utf-8") as f:
                 json.dump(anime_data, f)
@@ -188,7 +203,8 @@ class Hikka:
 
         except (ConnectionError, RequestException) as err:
             if isinstance(err, HTTPError):
-                message = f"HTTP {err.response.status_code} from Hikka API"
+                status = err.response.status_code if err.response is not None else "?"
+                message = f"HTTP {status} from Hikka API"
             else:
                 message = f"Connection error: {err}"
             pprint.print(Platform.HIKKA, Status.ERR, message)
@@ -200,13 +216,13 @@ class Hikka:
                 )
                 raise
             pprint.print(Platform.HIKKA, Status.ERR, "Using local file")
-            try:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    anime_data = json.load(f)
-            except FileNotFoundError:
+            if cached_data is not None:
+                anime_data = cached_data
+            else:
                 pprint.print(
                     Platform.HIKKA, Status.ERR, "Local file not found, skipping Hikka"
                 )
+                anime_data = []
 
-        anime_data.sort(key=lambda x: x.get("title_en", "") or "")
+        self._sort_data(anime_data)
         return anime_data
