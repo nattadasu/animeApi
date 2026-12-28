@@ -5,28 +5,51 @@ Pretty print for the proccess
 """
 
 import os
+import shutil
 import sys
 from datetime import UTC, datetime
 from enum import Enum
 from typing import Self
 
+try:
+    from rich.cells import cell_len
+except ImportError:  # very old Rich: fall back to plain length
+
+    def cell_len(text: str) -> int:
+        return len(text)
+
+
 from rich.console import Console
 from rich.progress import (
-    BarColumn,
-    MofNCompleteColumn,
     Progress,
-    TextColumn,
-    TimeElapsedColumn,
+    ProgressColumn,
 )
 from rich.text import Text
+
 
 # One shared console for every PrettyPrint instance: log lines and live
 # progress bars must go through the same Live renderer, otherwise prints
 # from a second Console corrupt the bar pinned at the terminal bottom.
+def _console_size() -> tuple[int, int]:
+    """120 cols on GitHub CI, terminal size interactively, else 80x25 (pipes/journald)."""
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        return 120, 25
+    if sys.stdout.isatty():
+        size = shutil.get_terminal_size()
+        return size.columns, size.lines
+    return 80, 25
+
+
 # force_terminal/no_color: keep log colors even when piped or on CI,
 # where Rich would otherwise strip styles for non-TTY output.
+_CONSOLE_WIDTH, _CONSOLE_HEIGHT = _console_size()
 _SHARED_CONSOLE = Console(
-    force_terminal=True, no_color=False, legacy_windows=False, color_system="truecolor"
+    force_terminal=True,
+    no_color=False,
+    legacy_windows=False,
+    color_system="truecolor",
+    width=_CONSOLE_WIDTH,
+    height=_CONSOLE_HEIGHT,
 )
 
 
@@ -125,6 +148,122 @@ def calculate_contrast_ratio(r: int, g: int, b: int) -> float:
     return max(contrast_black, contrast_white)
 
 
+def _format_size_binary(size: float) -> str:
+    """Binary size with 2 decimal places, e.g. ``1.23 MiB``."""
+    value = float(size)
+    if value < 1024:
+        return f"{int(value)} B"
+    for unit in ("KiB", "MiB", "GiB", "TiB"):
+        value /= 1024.0
+        if value < 1024.0:
+            return f"{value:.2f} {unit}"
+    return f"{value:.2f} PiB"
+
+
+def _format_speed_binary(size: float) -> str:
+    """Binary speed with 1 decimal place, e.g. ``4.5 MiB`` (per-second added by caller)."""
+    value = float(size)
+    if value < 1024:
+        return f"{int(value)} B"
+    for unit in ("KiB", "MiB", "GiB", "TiB"):
+        value /= 1024.0
+        if value < 1024.0:
+            return f"{value:.1f} {unit}"
+    return f"{value:.1f} PiB"
+
+
+def _text_width(text: Text) -> int:
+    """Printable width across Rich versions (cell_length before 15, cell_len after)."""
+    width = getattr(text, "cell_length", None)
+    return width if width is not None else cell_len(text.plain)
+
+
+class _FullBarColumn(ProgressColumn):
+    """
+    Single-column bar layout: description, flexible bar, stats pinned right.
+
+    The description ellipsizes first when space is tight, the bar absorbs
+    every leftover column, and the stats (count/size, percent, rate,
+    elapsed) always render in full at the right edge.
+    """
+
+    def __init__(self, binary_bytes: bool = False, console: Console | None = None) -> None:
+        super().__init__()
+        self._binary = binary_bytes
+        self._console = console
+
+    def render(self, task: object) -> Text:
+        if self._console is not None:
+            console_width = self._console.width
+        elif sys.stdout.isatty():
+            console_width = shutil.get_terminal_size().columns
+        else:
+            console_width = 80
+
+        if self._binary:
+            total = task.total or 0  # type: ignore[attr-defined]
+            count = (
+                f"{_format_size_binary(task.completed)} / {_format_size_binary(total)}"  # type: ignore[attr-defined]
+                if total > 0
+                else _format_size_binary(task.completed)  # type: ignore[attr-defined]
+            )
+            speed = getattr(task, "finished_speed", None) or task.speed  # type: ignore[attr-defined]
+            rate = "?/s" if speed is None else f"{_format_speed_binary(speed)}/s"
+        else:
+            count = f"{int(task.completed)}/{int(task.total or 0)}"  # type: ignore[attr-defined]
+            speed = task.speed  # type: ignore[attr-defined]
+            if speed is None:
+                rate = "-/s"
+            else:
+                rate = f"{speed:,.0f}/s" if speed >= 10 else f"{speed:.1f}/s"
+
+        percent = f"{task.percentage:.0f}%"  # type: ignore[attr-defined]
+        elapsed_seconds = int(task.elapsed or 0)  # type: ignore[attr-defined]
+        elapsed = (
+            f"{elapsed_seconds // 3600}:{(elapsed_seconds % 3600) // 60:02d}"
+            f":{elapsed_seconds % 60:02d}"
+        )
+
+        stats = Text(no_wrap=True, overflow="fold")
+        stats.append(count, style="green")
+        stats.append(" ")
+        stats.append(percent, style="green")
+        stats.append(" ")
+        stats.append(rate)
+        stats.append(" ")
+        stats.append(elapsed, style="yellow")
+
+        description = task.description  # type: ignore[attr-defined]
+        desc = (
+            description.copy()
+            if isinstance(description, Text)
+            else Text(str(description))
+        )
+        # Reserve stats, two separating spaces, and at least 8 bar cells.
+        max_desc = max(0, console_width - _text_width(stats) - 10)
+        if _text_width(desc) > max_desc:
+            desc.truncate(max_desc, overflow="ellipsis")
+
+        bar_width = max(0, console_width - _text_width(desc) - _text_width(stats) - 2)
+        total_value = task.total or 0  # type: ignore[attr-defined]
+        fraction = (task.completed / total_value) if total_value > 0 else 0.0  # type: ignore[attr-defined]
+        filled = int(bar_width * fraction) if bar_width else 0
+        bar = Text()
+        if filled:
+            bar.append("\u2501" * filled, style="green")
+        if filled < bar_width:
+            bar.append("\u257a", style="green")
+            bar.append("\u2500" * (bar_width - filled - 1), style="dim")
+
+        line = Text()
+        line.append_text(desc)
+        line.append(" ")
+        line.append_text(bar)
+        line.append(" ")
+        line.append_text(stats)
+        return line
+
+
 class PrettyPrint:
     """Pretty print for the process"""
 
@@ -187,6 +326,7 @@ class PrettyPrint:
         result = Text()
         if show_datetime and self.show_time:
             result.append(f" {self._get_time()} ", style="white on #3498db")
+            result.append(" ")
         result.append_text(self._block(platform.name, platform))
         result.append(" ")
         result.append_text(self._block(status.name, status))
@@ -233,6 +373,7 @@ class PrettyPrint:
         title: str,
         platform: Platform = Platform.SYSTEM,
         status: Status = Status.BUILD,
+        binary_bytes: bool = False,
         **kwargs: object,
     ) -> "_RichProgressBar":
         """
@@ -242,12 +383,9 @@ class PrettyPrint:
         Extra keyword arguments (e.g. legacy ``spinner``/``bar``) are
         accepted and ignored.
         """
-        description = self._prefix_text(platform, status, title, show_datetime=False)
+        description = self._prefix_text(platform, status, title)
         progress = Progress(
-            TextColumn("{task.description}"),
-            BarColumn(),
-            MofNCompleteColumn(),
-            TimeElapsedColumn(),
+            _FullBarColumn(binary_bytes, console=self.console),
             console=self.console,
             transient=False,
             # Live animation only on a real terminal; piped/CI output
