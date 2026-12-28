@@ -313,10 +313,10 @@ class Kaize:
                             total_anime: int | None = self.get_total_entries(response)
                             if total_anime:
                                 self.total_anime_count = total_anime
-                        bar.text(f"Page {test_page} valid")  # type: ignore
+                        bar.text(f"Page {test_page} valid")
                     else:
                         break
-                    bar()  # type: ignore
+                    bar()
                     time.sleep(0.1)
         self.max_pages = max_valid_page
         pprint.print(

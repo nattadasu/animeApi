@@ -23,6 +23,7 @@ from rich.console import Console
 from rich.progress import (
     Progress,
     ProgressColumn,
+    TaskID,
 )
 from rich.text import Text
 
@@ -187,7 +188,9 @@ class _FullBarColumn(ProgressColumn):
     elapsed) always render in full at the right edge.
     """
 
-    def __init__(self, binary_bytes: bool = False, console: Console | None = None) -> None:
+    def __init__(
+        self, binary_bytes: bool = False, console: Console | None = None
+    ) -> None:
         super().__init__()
         self._binary = binary_bytes
         self._console = console
@@ -384,6 +387,8 @@ class PrettyPrint:
         accepted and ignored.
         """
         description = self._prefix_text(platform, status, title)
+        # Kept so bar.text() can swap the label without losing the prefix.
+        prefix = self._prefix_text(platform, status, "")
         progress = Progress(
             _FullBarColumn(binary_bytes, console=self.console),
             console=self.console,
@@ -393,15 +398,18 @@ class PrettyPrint:
             disable=not sys.stdout.isatty(),
         )
         task_id = progress.add_task(description, total=total)
-        return _RichProgressBar(progress, task_id)
+        return _RichProgressBar(progress, task_id, prefix)
 
 
 class _RichProgressBar:
     """Callable context-manager wrapper around a Rich Progress task."""
 
-    def __init__(self, progress: Progress, task_id: int) -> None:
+    def __init__(
+        self, progress: Progress, task_id: TaskID, prefix: Text | None = None
+    ) -> None:
         self._progress = progress
         self._task_id = task_id
+        self._prefix = prefix
 
     def __enter__(self) -> Self:
         self._progress.__enter__()
@@ -412,6 +420,17 @@ class _RichProgressBar:
 
     def __call__(self, advance: int = 1) -> None:
         self._progress.advance(self._task_id, advance)
+
+    def text(self, message: str) -> None:
+        """Replace the bar label, keeping the platform/status prefix.
+
+        Compatibility shim for the alive-progress ``bar.text(...)`` idiom
+        used by scrapers (e.g. Kaize page probing).
+        """
+        description = self._prefix.copy() if self._prefix is not None else Text()
+        description.append(message)
+        # Rich stubs type description as str; _FullBarColumn renders Text.
+        self._progress.update(self._task_id, description=description)  # type: ignore[arg-type]
 
 
 __all__ = ["Platform", "PrettyPrint", "Status"]
