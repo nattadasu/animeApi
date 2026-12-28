@@ -148,29 +148,22 @@ class Downloader:
             if head_response.status_code == 404:
                 return False  # File doesn't exist, need to try download
 
-            metadata = {
-                "etag": head_response.headers.get("etag"),
-                "last-modified": head_response.headers.get("last-modified"),
-                "content-length": head_response.headers.get("content-length"),
-            }
-
             stored = self._get_stored_metadata()
+            if not stored:
+                return False
 
-            # Unchanged if Last-Modified matches stored value.
-            if (
-                metadata["last-modified"]
-                and stored
-                and stored.get("last-modified") == metadata["last-modified"]
-            ):
-                pprint.print(
-                    self.platform,
-                    Status.NOTICE,
-                    f"Remote file unchanged (Last-Modified match), using cached {self.file_name}.{self.file_type}",
-                )
-                return True
-
-            # Store new metadata for next time
-            self._save_metadata(metadata)
+            # Unchanged if a stored validator matches the remote one. Only
+            # compare here: metadata is saved after a successful download,
+            # otherwise a failed download would mark the stale cache current.
+            for key in ("last-modified", "etag"):
+                remote_value = head_response.headers.get(key)
+                if remote_value and stored.get(key) == remote_value:
+                    pprint.print(
+                        self.platform,
+                        Status.NOTICE,
+                        f"Remote file unchanged ({key} match), using cached {self.file_name}.{self.file_type}",
+                    )
+                    return True
             return False
         except Exception:  # noqa: BLE001
             # On any error, attempt download (fallback to hash check after)
@@ -219,6 +212,9 @@ class Downloader:
                             downloaded += len(chunk)
                             bar(len(chunk))  # type: ignore
 
+                if downloaded == 0:
+                    raise ConnectionError(f"Empty download for {self.file_name}")
+
                 # Combine all chunks
                 response._content = b"".join(chunks)
             else:
@@ -250,7 +246,7 @@ class Downloader:
             response._compressed_content = compressed_content
 
             return response
-        except ConnectionError as err:
+        except (ConnectionError, zstd.ZstdError) as err:
             pprint.print(self.platform, Status.ERR, f"Error: {err}")
             return None
 
@@ -266,15 +262,23 @@ class Downloader:
         return hashlib.sha256(data).hexdigest()
 
     def _get_stored_hash(self) -> str | None:
-        """
-        Load previously stored hash if available.
+        """Hash recorded in .downloader.tsv after the last successful download."""
+        stored = self._get_stored_metadata()
+        return stored.get("hash") if stored else None
 
-        :return: Hash string or None if not found
-        """
+    def _cache_path(self) -> str:
+        """Local cache path; zst downloads are cached decompressed as .json."""
+        extension = "json" if self.file_type in ("json", "zst") else self.file_type
+        return f"database/raw/{self.file_name}.{extension}"
+
+    def _load_cached(self) -> Any | None:
+        """Load the local cache, or None if missing/unreadable."""
         try:
-            with open(f"database/raw/{self.file_name}.hash", "r") as f:
-                return f.read().strip()
-        except FileNotFoundError:
+            with open(self._cache_path(), "r", encoding="utf-8") as file:
+                if self.file_type in ("json", "zst"):
+                    return json.load(file)
+                return file.read()
+        except (OSError, ValueError):
             return None
 
     def dumper(self) -> Any:
@@ -296,21 +300,10 @@ class Downloader:
 
         # First, check if remote file is unchanged (cheap HEAD request)
         if not self.ignore_headers and self._check_remote_unchanged():
-            try:
-                if self.file_type == "json":
-                    with open(
-                        f"database/raw/{self.file_name}.json", "r", encoding="utf-8"
-                    ) as f:
-                        return json.load(f)
-                else:
-                    with open(
-                        f"database/raw/{self.file_name}.{self.file_type}",
-                        "r",
-                        encoding="utf-8",
-                    ) as f:
-                        return f.read()
-            except FileNotFoundError:
-                pass  # Fall through to download
+            cached = self._load_cached()
+            if cached is not None:
+                return cached
+            # Cache missing/unreadable despite matching validators: download.
 
         # If remote check didn't skip, proceed with download
         response = self._get()
@@ -385,17 +378,10 @@ class Downloader:
                 final_hash = current_hash
 
             # Data changed, save it
-            if file_extension == "json":
-                with open(
-                    f"database/raw/{self.file_name}.json", "w", encoding="utf-8"
-                ) as file:
+            with open(self._cache_path(), "w", encoding="utf-8") as file:
+                if file_extension == "json":
                     json.dump(content, file)
-            else:
-                with open(
-                    f"database/raw/{self.file_name}.{file_extension}",
-                    "w",
-                    encoding="utf-8",
-                ) as file:
+                else:
                     file.write(content)
 
             # Save metadata from response headers
@@ -427,28 +413,12 @@ class Downloader:
         :return: The data to process
         :rtype: Any
         """
-        try:
-            if self.file_type in ("json", "zst"):
-                with open(
-                    f"database/raw/{self.file_name}.json", "r", encoding="utf-8"
-                ) as file:
-                    return json.load(file)
-            else:
-                with open(
-                    f"database/raw/{self.file_name}.{self.file_type}",
-                    "r",
-                    encoding="utf-8",
-                ) as file:
-                    return file.read()
-        except FileNotFoundError:
-            cache_path = (
-                f"database/raw/{self.file_name}.json"
-                if self.file_type in ("json", "zst")
-                else f"database/raw/{self.file_name}.{self.file_type}"
-            )
-            message = (
-                f"Missing required cache file: {cache_path} "
-                "(download failed and no local cache available)"
-            )
-            pprint.print(self.platform, Status.ERR, message)
-            raise SystemExit(message)
+        data = self._load_cached()
+        if data is not None:
+            return data
+        message = (
+            f"Missing required cache file: {self._cache_path()} "
+            "(download failed and no local cache available)"
+        )
+        pprint.print(self.platform, Status.ERR, message)
+        raise SystemExit(message)
