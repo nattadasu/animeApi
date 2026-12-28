@@ -7,6 +7,9 @@ vars:
   DB_NAME: ANIMEAPI_DB
   TSV: database/animeapi.tsv
   SEED_SQL: build/animeapi-d1-seed.sql
+  BASE: "HEAD:database/animeapi.tsv"
+  STATUS_BEFORE: "/tmp/status_before.json"
+  STATUS_AFTER: "api/status.json"
 
 tasks:
   default:
@@ -14,7 +17,6 @@ tasks:
       - task --list
 
   list:
-    desc: List available tasks
     cmds:
       - task --list
 
@@ -56,7 +58,6 @@ tasks:
       - uv run generator --force-dump
 
   future:
-    desc: Fetch future-season sideload data (needs aod.json from a generate run)
     deps: [install]
     preconditions:
       - sh: test -f database/raw/aod.json
@@ -65,7 +66,6 @@ tasks:
       - uv run scripts/fetch_future_seasons.py
 
   pickle:
-    desc: Regenerate database/animeapi.pkl from the TSV
     deps: [install]
     preconditions:
       - sh: test -f {{.TSV}}
@@ -110,10 +110,41 @@ tasks:
       - uv run python -c "import sys; sys.path.insert(0, 'generator'); from utils import validate_schema; validate_schema()"
 
   validate:manual-rules:
-    desc: Validate database/raw/manual_rules.txt manual overrider syntax
     deps: [install]
     cmds:
       - uv run scripts/validate_manual_rules.py
+
+  status:summary:
+    cmds:
+      - |
+        out="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+        if [ ! -f "{{.STATUS_AFTER}}" ]; then
+          echo "No status.json found — skipping summary" >> "$out"
+          exit 0
+        fi
+        before_json=$(cat "{{.STATUS_BEFORE}}" 2>/dev/null || echo '{}')
+        {
+          echo "## Database Generation Summary"
+          echo ""
+          echo "### Count Changes"
+          echo ""
+          echo "| Platform | Before | After | Change |"
+          echo "|----------|--------|-------|--------|"
+          for platform in $(jq -r '.counts | keys[]' "{{.STATUS_AFTER}}" | grep -v '^total$'); do
+            before=$(jq -r ".counts.${platform} // 0" <<<"$before_json")
+            after=$(jq -r ".counts.${platform} // 0" "{{.STATUS_AFTER}}")
+            diff=$((after - before))
+            change=$([ "$diff" -ge 0 ] && echo "+$diff" || echo "$diff")
+            echo "| $platform | $before | $after | $change |"
+          done
+          before_total=$(jq -r ".counts.total // 0" <<<"$before_json")
+          after_total=$(jq -r ".counts.total // 0" "{{.STATUS_AFTER}}")
+          diff_total=$((after_total - before_total))
+          change_total=$([ "$diff_total" -ge 0 ] && echo "+$diff_total" || echo "$diff_total")
+          echo "| **Total** | **$before_total** | **$after_total** | **$change_total** |"
+          echo ""
+          echo "**Updated:** $(jq -r '.updated.iso' "{{.STATUS_AFTER}}")"
+        } >> "$out"
 
   dev:api:
     desc: Run local Flask API server on port 3000 (api/ package)
@@ -130,8 +161,14 @@ tasks:
     cmds:
       - uv run pywrangler dev
 
+  api:timestamp:
+    cmds:
+      - |
+        ts=$(git log -1 --format=%ct -- api/)
+        printf '%s\n' "$ts" > api/.server_updated
+        echo "Updated api/.server_updated with timestamp: $ts"
+
   d1:export:
-    desc: Export TSV to staged D1 seed SQL (build/animeapi-d1-seed.sql)
     deps: [install]
     preconditions:
       - sh: test -f {{.TSV}}
@@ -141,7 +178,6 @@ tasks:
       - uv run scripts/export_worker_d1.py --source {{.TSV}} --output {{.SEED_SQL}}
 
   d1:migrate:local:
-    desc: Apply D1 migrations to local state
     deps: [check:tools]
     preconditions:
       - sh: node --version
@@ -150,7 +186,6 @@ tasks:
       - uv run pywrangler d1 migrations apply {{.DB_NAME}} --local
 
   d1:migrate:remote:
-    desc: Apply D1 migrations to the REMOTE database
     deps: [check:tools]
     prompt: Apply migrations to the REMOTE D1 database?
     preconditions:
@@ -171,6 +206,36 @@ tasks:
     deps: [d1:migrate:remote, d1:export]
     cmds:
       - uv run pywrangler d1 execute {{.DB_NAME}} --remote --file {{.SEED_SQL}}
+
+  d1:sync:local:
+    desc: Incrementally sync LOCAL D1 vs BASE (full seed on sha mismatch; override BASE=)
+    deps: [d1:migrate:local, install]
+    cmds:
+      - uv run python scripts/d1_sync.py --local --base {{.BASE}}
+
+  d1:sync:remote:
+    desc: Incrementally sync REMOTE D1 vs BASE (full seed on sha mismatch; override BASE=)
+    prompt: Incrementally sync the REMOTE D1 database from {{.TSV}} (base {{.BASE}})?
+    deps: [d1:migrate:remote, install]
+    vars:
+      # CI passes --yes and sets FORCE_D1_SYNC=true for a forced full reseed.
+      FORCE_FLAG:
+        sh: '[ "$FORCE_D1_SYNC" = "true" ] && echo "--force" || true'
+    cmds:
+      - uv run python scripts/d1_sync.py --remote --base {{.BASE}} {{.FORCE_FLAG}}
+
+  cf:purge-cache:
+    cmds:
+      - |
+        if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ZONE_ID:-}" ]; then
+          echo "::warning::Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ZONE_ID to purge Cloudflare cache."
+          exit 0
+        fi
+        curl --fail-with-body --silent --show-error --request POST \
+          "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
+          --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+          --header "Content-Type: application/json" \
+          --data '{"hosts": ["animeapi.my.id", "www.animeapi.my.id"]}'
 
   clean:outputs:
     desc: Delete generated merged outputs (animeapi.json/tsv/pkl)

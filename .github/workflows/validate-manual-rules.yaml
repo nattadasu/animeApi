@@ -28,10 +28,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version-file: ".python-version"
 
+      - name: Set up go-task
+        uses: arduino/setup-task@v2
+
       - name: Validate manual rules
-        run: python scripts/validate_manual_rules.py
+        run: task validate:manual-rules

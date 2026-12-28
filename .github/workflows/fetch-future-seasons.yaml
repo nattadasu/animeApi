@@ -38,13 +38,13 @@ jobs:
         with:
           python-version-file: ".python-version"
 
-      - name: Install dependencies
-        run: uv sync --frozen --extra generator
+      - name: Set up go-task
+        uses: arduino/setup-task@v2
 
       - name: Fetch future seasonal data
         env:
           ANNICT_TOKEN: ${{ secrets.ANNICT_TOKEN }}
-        run: uv run python3 scripts/fetch_future_seasons.py
+        run: task future
 
       - name: Commit and push changes
         run: |

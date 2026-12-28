@@ -104,8 +104,8 @@ jobs:
         with:
           python-version-file: ".python-version"
 
-      - name: Install dependencies
-        run: uv sync --frozen --extra generator
+      - name: Set up go-task
+        uses: arduino/setup-task@v2
 
       - name: Snapshot data before generation
         id: snapshot
@@ -115,6 +115,7 @@ jobs:
           else
             echo '{}' > /tmp/status_before.json
           fi
+          cp database/animeapi.tsv "$RUNNER_TEMP/tsv_before.tsv"
           tsv_sha256=$(sha256sum database/animeapi.tsv | cut -d ' ' -f 1)
           echo "tsv_sha256=$tsv_sha256" >> "$GITHUB_OUTPUT"
 
@@ -132,40 +133,11 @@ jobs:
           KAIZE_EMAIL: ${{ secrets.KAIZE_EMAIL }}
           KAIZE_PASSWORD: ${{ secrets.KAIZE_PASSWORD }}
           GECKYZZ_CI_TOKEN: ${{ secrets.GECKYZZ_CI_TOKEN }}
-        run: uv run python3 generator
+        run: task generate
 
       - name: Generate step summary
         if: always()
-        run: |
-          if [ ! -f api/status.json ]; then
-            echo "No status.json found — skipping summary" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          {
-            echo "## Database Generation Summary"
-            echo ""
-            echo "### Count Changes"
-            echo ""
-            echo "| Platform | Before | After | Change |"
-            echo "|----------|--------|-------|--------|"
-
-            for platform in $(jq -r '.counts | keys[]' api/status.json | grep -v '^total$'); do
-              before=$(jq -r ".counts.${platform} // 0" /tmp/status_before.json)
-              after=$(jq -r ".counts.${platform} // 0" api/status.json)
-              diff=$((after - before))
-              change=$([ "$diff" -ge 0 ] && echo "+$diff" || echo "$diff")
-              echo "| $platform | $before | $after | $change |"
-            done
-
-            before_total=$(jq -r '.counts.total // 0' /tmp/status_before.json)
-            after_total=$(jq -r '.counts.total // 0' api/status.json)
-            diff_total=$((after_total - before_total))
-            change_total=$([ "$diff_total" -ge 0 ] && echo "+$diff_total" || echo "$diff_total")
-            echo "| **Total** | **$before_total** | **$after_total** | **$change_total** |"
-            echo ""
-            echo "**Updated:** $(jq -r '.updated.iso' api/status.json)"
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: task status:summary STATUS_BEFORE=/tmp/status_before.json
 
       - name: Commit and push changes
         id: commit
@@ -196,7 +168,6 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          TSV_SHA256: ${{ steps.commit.outputs.tsv_sha256_after }}
         run: |
           set -euo pipefail
 
@@ -208,43 +179,9 @@ jobs:
             echo "::error::Replace the placeholder D1 database_id in wrangler.jsonc."
             exit 1
           fi
-          if [[ -z "${TSV_SHA256:-}" ]]; then
-            echo "::error::Missing TSV SHA-256 from the commit step."
-            exit 1
-          fi
 
-          uv run pywrangler d1 migrations apply ANIMEAPI_DB --remote --force
-
-          current_state="$(
-            uv run pywrangler d1 execute ANIMEAPI_DB --remote --json \
-              --command "SELECT source_sha256 FROM anime_data_sync_state WHERE id = 1;" \
-            | sed -n '/^\[/,$p'
-          )"
-          current_sha="$(printf '%s\n' "$current_state" | jq -r '.[0].results[0].source_sha256 // empty')"
-          if [[ "$FORCE_D1_SYNC" != "true" && "$current_sha" == "$TSV_SHA256" ]]; then
-            echo "D1 already matches TSV sha256=$TSV_SHA256; skipping import."
-            exit 0
-          fi
-
-          uv run python scripts/export_worker_d1.py \
-            --source database/animeapi.tsv \
-            --output "$RUNNER_TEMP/animeapi-d1-seed.sql"
-          uv run pywrangler d1 execute ANIMEAPI_DB --remote \
-            --file "$RUNNER_TEMP/animeapi-d1-seed.sql" --yes
-
-          expected_rows="$(python3 -c 'import csv; f=open("database/animeapi.tsv", encoding="utf-8", newline=""); print(sum(1 for _ in csv.DictReader(f, delimiter="\t")))')"
-          verified_state="$(
-            uv run pywrangler d1 execute ANIMEAPI_DB --remote --json \
-              --command "SELECT source_sha256, row_count FROM anime_data_sync_state WHERE id = 1;" \
-            | sed -n '/^\[/,$p'
-          )"
-          verified_sha="$(printf '%s\n' "$verified_state" | jq -r '.[0].results[0].source_sha256 // empty')"
-          verified_rows="$(printf '%s\n' "$verified_state" | jq -r '.[0].results[0].row_count // empty')"
-          if [[ "$verified_sha" != "$TSV_SHA256" || "$verified_rows" != "$expected_rows" ]]; then
-            echo "::error::D1 verification failed (expected sha256=$TSV_SHA256 rows=$expected_rows; got sha256=$verified_sha rows=$verified_rows)."
-            exit 1
-          fi
-          echo "D1 verified: $verified_rows rows from TSV sha256=$verified_sha"
+          # go-task owns sync (migrations + incremental diff; full on sha mismatch / FORCE_D1_SYNC).
+          task --yes d1:sync:remote BASE="$RUNNER_TEMP/tsv_before.tsv"
 
       - name: Purge Cloudflare cache
         if: >-
@@ -256,13 +193,4 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
-        run: |
-          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" || -z "${CLOUDFLARE_ZONE_ID:-}" ]]; then
-            echo "::warning::Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ZONE_ID repository secrets before enabling cache purge."
-            exit 0
-          fi
-          curl --fail-with-body --silent --show-error --request POST \
-            "https://api.cloudflare.com/client/v4/zones/${CLOUDFLARE_ZONE_ID}/purge_cache" \
-            --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-            --header "Content-Type: application/json" \
-            --data '{"hosts": ["animeapi.my.id", "www.animeapi.my.id"]}'
+        run: task cf:purge-cache
