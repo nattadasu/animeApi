@@ -244,35 +244,35 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 29 December 2026 13:15:00 UTC
+Last updated: 30 December 2026 12:32:03 UTC
 <!-- /updated -->
 
 <!-- counters -->
 | Platform           |     Count |
 | :----------------- | --------: |
 | aniDB              |     14786 |
-| AniList            |     22754 |
+| AniList            |     22757 |
 | Anime News Network |     12850 |
-| Anime-Planet       |     26959 |
-| aniSearch          |     21431 |
-| Annict             |     13207 |
-| Hikka              |     30401 |
-| IMDb               |      6343 |
-| Kaize              |     24757 |
+| Anime-Planet       |     26960 |
+| aniSearch          |     21432 |
+| Annict             |     13221 |
+| Hikka              |     30402 |
+| IMDb               |      6354 |
+| Kaize              |     24780 |
 | Kitsu              |     22532 |
 | Letterboxd         |      1265 |
 | LiveChart          |     12570 |
-| MyAnimeList        |     31237 |
-| Nautiljon          |      8961 |
+| MyAnimeList        |     31239 |
+| Nautiljon          |      8962 |
 | Notify.moe         |     16759 |
-| Otak Otaku         |      3170 |
-| Shikimori          |     31237 |
-| Shoboi/Syobocal    |      6368 |
+| Otak Otaku         |      3172 |
+| Shikimori          |     31239 |
+| Shoboi/Syobocal    |      6373 |
 | Silver Yasha       |      5446 |
 | SIMKL              |     14775 |
-| The Movie Database |      8454 |
-| The TVDB           |      5319 |
-| Trakt              |      7307 |
+| The Movie Database |      8473 |
+| The TVDB           |      5320 |
+| Trakt              |      7308 |
 |                    |           |
 | **Total**          | **38682** |
 <!-- /counters -->
@@ -517,8 +517,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1798550100,
-    "iso": "2026-12-29T13:15:00.795226+00:00"
+    "timestamp": 1798633923,
+    "iso": "2026-12-30T12:32:03.880153+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -546,28 +546,28 @@ GET /status
   "website": "https://animeapi.my.id",
   "counts": {
     "anidb": 14786,
-    "anilist": 22754,
+    "anilist": 22757,
     "animenewsnetwork": 12850,
-    "animeplanet": 26959,
-    "anisearch": 21431,
-    "annict": 13207,
-    "hikka": 30401,
-    "imdb": 6343,
-    "kaize": 24757,
+    "animeplanet": 26960,
+    "anisearch": 21432,
+    "annict": 13221,
+    "hikka": 30402,
+    "imdb": 6354,
+    "kaize": 24780,
     "kitsu": 22532,
     "letterboxd": 1265,
     "livechart": 12570,
-    "myanimelist": 31237,
-    "nautiljon": 8961,
+    "myanimelist": 31239,
+    "nautiljon": 8962,
     "notify": 16759,
-    "otakotaku": 3170,
-    "shikimori": 31237,
-    "shoboi": 6368,
+    "otakotaku": 3172,
+    "shikimori": 31239,
+    "shoboi": 6373,
     "silveryasha": 5446,
     "simkl": 14775,
-    "themoviedb": 8454,
-    "thetvdb": 5319,
-    "trakt": 7307,
+    "themoviedb": 8473,
+    "thetvdb": 5320,
+    "trakt": 7308,
     "total": 38682
   },
   "endpoints": {
@@ -652,7 +652,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 12/29/2026 13:15:00 UTC
+Updated on 12/30/2026 12:32:03 UTC
 ```
 <!-- /updated-txt -->
 
