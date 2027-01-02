@@ -244,7 +244,7 @@ alias cheatsheet as well.
 So far, AnimeAPI has indexed data from 22 databases, with details as follows:
 
 <!-- updated -->
-Last updated: 01 January 2027 13:21:11 UTC
+Last updated: 02 January 2027 11:53:34 UTC
 <!-- /updated -->
 
 <!-- counters -->
@@ -256,8 +256,8 @@ Last updated: 01 January 2027 13:21:11 UTC
 | Anime-Planet       |     26960 |
 | aniSearch          |     21432 |
 | Annict             |     13221 |
-| Hikka              |     30402 |
-| IMDb               |      6354 |
+| Hikka              |     30403 |
+| IMDb               |      6355 |
 | Kaize              |     24780 |
 | Kitsu              |     22532 |
 | Letterboxd         |      1265 |
@@ -265,14 +265,14 @@ Last updated: 01 January 2027 13:21:11 UTC
 | MyAnimeList        |     31239 |
 | Nautiljon          |      8962 |
 | Notify.moe         |     16759 |
-| Otak Otaku         |      3175 |
+| Otak Otaku         |      3176 |
 | Shikimori          |     31239 |
 | Shoboi/Syobocal    |      6373 |
 | Silver Yasha       |      5446 |
 | SIMKL              |     14775 |
-| The Movie Database |      8473 |
-| The TVDB           |      5320 |
-| Trakt              |      7308 |
+| The Movie Database |      8474 |
+| The TVDB           |      5321 |
+| Trakt              |      7309 |
 |                    |           |
 | **Total**          | **38682** |
 <!-- /counters -->
@@ -517,8 +517,8 @@ GET /status
 {
   "mainrepo": "https://github.com/nattadasu/animeApi/tree/v3",
   "updated": {
-    "timestamp": 1798809671,
-    "iso": "2027-01-01T13:21:11.057905+00:00"
+    "timestamp": 1798890814,
+    "iso": "2027-01-02T11:53:34.934744+00:00"
   },
   "contributors": [
     "nattadasu",
@@ -551,8 +551,8 @@ GET /status
     "animeplanet": 26960,
     "anisearch": 21432,
     "annict": 13221,
-    "hikka": 30402,
-    "imdb": 6354,
+    "hikka": 30403,
+    "imdb": 6355,
     "kaize": 24780,
     "kitsu": 22532,
     "letterboxd": 1265,
@@ -560,14 +560,14 @@ GET /status
     "myanimelist": 31239,
     "nautiljon": 8962,
     "notify": 16759,
-    "otakotaku": 3175,
+    "otakotaku": 3176,
     "shikimori": 31239,
     "shoboi": 6373,
     "silveryasha": 5446,
     "simkl": 14775,
-    "themoviedb": 8473,
-    "thetvdb": 5320,
-    "trakt": 7308,
+    "themoviedb": 8474,
+    "thetvdb": 5321,
+    "trakt": 7309,
     "total": 38682
   },
   "endpoints": {
@@ -652,7 +652,7 @@ GET /updated
 
 <!-- updated-txt -->
 ```txt
-Updated on 01/01/2027 13:21:11 UTC
+Updated on 01/02/2027 11:53:34 UTC
 ```
 <!-- /updated-txt -->
 
